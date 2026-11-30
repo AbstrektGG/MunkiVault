@@ -9,8 +9,8 @@ import {
 } from "lucide-react";
 import { entryInfoAction, loadTreeAction, type EntryInfo } from "@/app/actions";
 import type { OrgTree } from "@/lib/folders";
-import { ENTITIES, KINDS, lowerLabel } from "@/lib/entities";
-import { copyPlain, copySecret, viewSecret, type Target } from "./commands";
+import { CATALOG, DEFAULT_FAVOURITES } from "@/lib/entities";
+import { catalogHref, copyPlain, copySecret, openAddEntry, readFavourites, viewSecret, type Target } from "./commands";
 import { EntryIcon, FolderIcon, OrgIcon } from "./icons";
 
 type Vault = { id: string; name: string; kind: string; level: "viewer" | "editor" | "manager" };
@@ -23,7 +23,7 @@ type Menu = { x: number; y: number; node: TreeNode; info?: EntryInfo | { error: 
 const OPEN_KEY = "mv_tree_open";
 const ORG_KEY = "mv_tree_org";
 const WIDTH_KEY = "mv_tree_width";
-const ROUTE = /^\/orgs\/([0-9a-f-]{36})(?:\/(folders|assets|credentials|certificates|documents|otp)\/([0-9a-f-]{36}))?/;
+const ROUTE = /^\/orgs\/([0-9a-f-]{36})(?:\/(folders|assets|credentials|certificates|documents|otp|items)\/([0-9a-f-]{36}))?/;
 const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
 
 function store<T>(key: string, fallback: T): T {
@@ -46,6 +46,13 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
   const [filter, setFilter] = useState("");
   const [menu, setMenu] = useState<Menu | null>(null);
   const [width, setWidth] = useState(300);
+  const [favourites, setFavourites] = useState<string[]>(DEFAULT_FAVOURITES);
+  useEffect(() => {
+    const sync = () => setFavourites(readFavourites(DEFAULT_FAVOURITES));
+    sync();
+    window.addEventListener("mv:favourites", sync);
+    return () => window.removeEventListener("mv:favourites", sync);
+  }, []);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -118,7 +125,7 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
 
   // ----- Context menu -----
   const openMenu = async (x: number, y: number, node: TreeNode) => {
-    const needsInfo = node.type === "entry" && (node.kind === "assets" || node.kind === "credentials" || node.kind === "otp");
+    const needsInfo = node.type === "entry" && (node.kind === "assets" || node.kind === "credentials" || node.kind === "otp" || node.kind === "items");
     setMenu({ x, y, node, info: needsInfo ? "loading" : undefined });
     if (needsInfo) {
       const info = await entryInfoAction(orgId, node.kind, node.id);
@@ -171,11 +178,12 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
     const base = `/orgs/${orgId}`;
     const newItems = (folderId: string | null) => (
       <>
-        <MenuItem icon={<FolderPlus size={15} />} label="New folder" disabled={!canEdit} href={`${base}/folders/new${folderId ? `?parent=${folderId}` : ""}`} />
-        {KINDS.map((k) => (
-          <MenuItem key={k} icon={<EntryIcon icon={k === "assets" ? "server" : k === "credentials" ? "credential" : k === "certificates" ? "certificate" : k === "otp" ? "otp" : "document"} size={15} />}
-            label={`New ${lowerLabel(ENTITIES[k].singular)}`} disabled={!canEdit} href={`${base}/${k}/new${folderId ? `?folder=${folderId}` : ""}`} />
+        <MenuItem icon={<Plus size={15} />} label="Add entry..." disabled={!canEdit} onClick={() => openAddEntry(orgId, folderId)} />
+        {favourites.length ? <div className="menu-note">New</div> : null}
+        {CATALOG.filter((c) => favourites.includes(c.id)).map((c) => (
+          <MenuItem key={c.id} icon={<EntryIcon icon={c.icon} size={15} />} label={c.label} disabled={!canEdit} href={catalogHref(c, orgId, folderId)} />
         ))}
+        {favourites.includes("folder") ? null : <MenuItem icon={<FolderPlus size={15} />} label="New folder" disabled={!canEdit} href={`${base}/folders/new${folderId ? `?parent=${folderId}` : ""}`} />}
       </>
     );
     if (m.node.type === "root") return <>{newItems(null)}<hr /><MenuItem icon={<ExternalLink size={15} />} label="Open overview" href={base} /></>;
@@ -224,6 +232,20 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
             <MenuItem icon={<User size={15} />} label="Copy account" disabled={!info?.username} onClick={() => copyPlain(info!.username!, "Account")} />
           </>
         ) : null}
+        {n.kind === "items" && info ? (
+          <>
+            {info.username || info.secrets?.length || info.copies?.length ? <hr /> : null}
+            {info.username ? <MenuItem icon={<User size={15} />} label="Copy username" onClick={() => copyPlain(info.username!, "Username")} /> : null}
+            {info.copies?.map((c) => <MenuItem key={c.label} icon={<Copy size={15} />} label={`Copy ${c.label.toLowerCase()}`} onClick={() => copyPlain(c.value, c.label)} />)}
+            {info.secrets?.map((sec) => (
+              <MenuItem key={`c-${sec.name}`} icon={<Copy size={15} />} label={`Copy ${sec.label.toLowerCase()}`} disabled={!info.canReveal} title={secretOff} onClick={() => copySecret(target, sec.name, sec.label)} />
+            ))}
+            {info.secrets?.map((sec) => (
+              <MenuItem key={`v-${sec.name}`} icon={<Eye size={15} />} label={`View ${sec.label.toLowerCase()}`} disabled={!info.canReveal} title={secretOff} onClick={() => viewSecret(target, sec.name, sec.label, sec.multiline)} />
+            ))}
+          </>
+        ) : null}
+        {n.kind === "items" && pending ? <div className="menu-note">Loading...</div> : null}
         {info?.hostname ? <MenuItem icon={<Globe size={15} />} label="Copy host" onClick={() => copyPlain(info.hostname!, "Host")} /> : null}
         <hr />
         <MenuItem icon={<Pencil size={15} />} label="Edit properties" disabled={!canEdit} href={`${href}/edit`} />
@@ -333,8 +355,8 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
             <input type="search" placeholder="Filter" aria-label="Filter this vault" value={filter} onChange={(e) => setFilter(e.target.value)} />
           </div>
           {canEdit ? (
-            <button type="button" className="btn btn-ghost btn-icon" title="New" aria-label="New"
-              onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); void openMenu(r.left, r.bottom + 4, routeFolder ? { type: "folder", id: routeFolder, name: "" } : { type: "root" }); }}>
+            <button type="button" className="btn btn-ghost btn-icon" title="Add entry" aria-label="Add entry"
+              onClick={() => openAddEntry(orgId, routeFolder)}>
               <Plus size={16} />
             </button>
           ) : null}

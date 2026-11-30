@@ -1,6 +1,7 @@
 import {
   AppWindow, BatteryCharging, Boxes, BrickWall, Building2, Cloud, EthernetPort, FileBadge, FileText, Folder, Globe,
   HardDrive, KeyRound, Timer, Laptop, Lock, MapPin, Monitor, Network, Printer, Router, Server, ServerCog, Shield, Wifi, Box,
+  BellRing, CreditCard, Contact, FileKey, Fingerprint, KeySquare, Landmark, Mail, ShieldCheck, SquareAsterisk, SquareTerminal, Ticket, Database,
   type LucideIcon,
 } from "lucide-react";
 
@@ -16,6 +17,11 @@ const ENTRY: Record<string, LucideIcon> = {
   router: Router, access_point: Wifi, storage: HardDrive, printer: Printer, ups: BatteryCharging, cloud: Cloud,
   application: AppWindow, website: Globe, other: Box,
   credential: KeyRound, certificate: FileBadge, document: FileText, otp: Timer,
+  "item:api_key": KeySquare, "item:secret": SquareAsterisk, "item:connection_string": Database, "item:azure_sp": Cloud,
+  "item:web_login": Globe, "item:ssh_key": FileKey, "item:pgp_key": Fingerprint, "item:jwt": ShieldCheck,
+  "item:software_license": Ticket, "item:domain": Globe, "item:wifi": Wifi, "item:email_account": Mail, "item:alarm_code": BellRing,
+  "item:bank": Landmark, "item:credit_card": CreditCard, "item:contact": Contact, "item:vpn": Lock, "item:script": SquareTerminal,
+  folder: Folder,
 };
 
 export function FolderIcon({ icon, size = 16 }: { icon: string; size?: number }) {
@@ -25,8 +31,8 @@ export function FolderIcon({ icon, size = 16 }: { icon: string; size?: number })
 
 export function EntryIcon({ icon, size = 16 }: { icon: string; size?: number }) {
   const Icon = ENTRY[icon] ?? Box;
-  const tone = icon === "otp" ? "otp" : icon === "credential" ? "key" : icon === "certificate" ? "cert" : icon === "document" ? "doc" : "system";
-  return <Icon size={size} className={`ico ico-${tone}`} aria-hidden />;
+  const tone = icon === "folder" ? "folder" : icon.startsWith("item:") ? itemTone(icon.slice(5)) : icon === "otp" ? "otp" : icon === "credential" ? "key" : icon === "certificate" ? "cert" : icon === "document" ? "doc" : "system";
+  return <Icon size={size} className={`ico ${tone === "folder" ? "ico-folder" : `ico-${tone}`}`} aria-hidden />;
 }
 
 export function OrgIcon({ kind, size = 16 }: { kind: string; size?: number }) {
@@ -34,4 +40,12 @@ export function OrgIcon({ kind, size = 16 }: { kind: string; size?: number }) {
 }
 
 export const entryIconKey = (kind: string, row: Record<string, unknown>) =>
-  kind === "assets" ? String(row.type ?? "other") : kind === "credentials" ? "credential" : kind === "certificates" ? "certificate" : kind === "otp" ? "otp" : "document";
+  kind === "assets" ? String(row.type ?? "other") : kind === "credentials" ? "credential" : kind === "certificates" ? "certificate" : kind === "otp" ? "otp" : kind === "items" ? `item:${row.type}` : "document";
+
+// Colour family for an item type's icon.
+function itemTone(type: string) {
+  if (["api_key", "secret", "connection_string", "azure_sp", "web_login", "email_account", "bank", "credit_card", "alarm_code", "wifi"].includes(type)) return "key";
+  if (["ssh_key", "pgp_key", "jwt"].includes(type)) return "cert";
+  if (type === "contact" || type === "script" || type === "software_license") return "doc";
+  return "system";
+}

@@ -8,7 +8,7 @@ import { toast, type Field, type Target } from "./commands";
 import { LiveOtp } from "./LiveOtp";
 
 type Toast = { id: number; text: string; tone: "ok" | "error" };
-type View = Target & { field: Field; value?: string; error?: string; left: number };
+type View = Target & { field: Field; label?: string; multiline?: boolean; value?: string; error?: string; left: number };
 
 const HIDE_AFTER = 30;
 
@@ -27,7 +27,7 @@ export function Overlays() {
       setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
     };
     const onView = async (e: Event) => {
-      const t = (e as CustomEvent).detail as Target & { field: Field };
+      const t = (e as CustomEvent).detail as Target & { field: Field; label?: string; multiline?: boolean };
       setView({ ...t, left: 0 });
       dialog.current?.showModal();
       if (t.field === "totp") return; // <LiveOtp/> fetches and refreshes codes itself
@@ -57,17 +57,17 @@ export function Overlays() {
             <div className="modal-head">
               <div>
                 <div className="muted small">{view.name}</div>
-                <h2>{view.field === "totp" ? "One-time code" : "Password"}</h2>
+                <h2>{view.field === "totp" ? "One-time code" : view.label ?? "Password"}</h2>
               </div>
               <button type="button" className="btn btn-ghost btn-icon" aria-label="Close" onClick={close}><X size={16} /></button>
             </div>
             {view.field === "totp" ? <LiveOtp target={view} canReveal autoStart large /> : view.value ? (
               <>
-                <output className="secret-view">{view.value}</output>
+                <output className={`secret-view${view.multiline ? " multiline" : ""}`}>{view.value}</output>
                 <div className="row" style={{ justifyContent: "space-between", marginTop: 12 }}>
                   <span className="muted small">Hides in {view.left}s</span>
                   <button type="button" className="btn btn-primary" autoFocus onClick={async () => {
-                    if (await copyText(view.value!)) { toast("Password copied"); close(); }
+                    if (await copyText(view.value!)) { toast(`${view.label ?? "Password"} copied`); close(); }
                     else toast("Your browser blocked the clipboard.", "error");
                   }}><Copy size={14} />Copy</button>
                 </div>

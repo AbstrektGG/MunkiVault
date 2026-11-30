@@ -8,7 +8,7 @@ import { CopyButton } from "./ui";
 const HIDE_AFTER_SECONDS = 30;
 
 // Secrets never reach the browser until someone asks; each reveal is written to the audit log.
-export function SecretReveal({ orgId, id, field, canReveal }: { orgId: string; id: string; field: "password" | "totp"; canReveal: boolean }) {
+export function SecretReveal({ orgId, id, field, canReveal, kind = "credentials", multiline = false }: { orgId: string; id: string; field: string; canReveal: boolean; kind?: string; multiline?: boolean }) {
   const [value, setValue] = useState<string | null>(null);
   const [left, setLeft] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +25,7 @@ export function SecretReveal({ orgId, id, field, canReveal }: { orgId: string; i
 
   async function reveal() {
     setBusy(true); setError(null);
-    const result = await revealSecretAction(orgId, id, field);
+    const result = await revealSecretAction(orgId, id, field, kind);
     setBusy(false);
     if (result.error || result.value === undefined) { setError(result.error ?? "Could not reveal."); return; }
     setValue(result.value);
@@ -43,7 +43,7 @@ export function SecretReveal({ orgId, id, field, canReveal }: { orgId: string; i
         </>
       ) : (
         <>
-          <output>{field === "totp" ? `${value.slice(0, 3)} ${value.slice(3)}` : value}</output>
+          <output className={multiline ? "multiline" : undefined}>{field === "totp" ? `${value.slice(0, 3)} ${value.slice(3)}` : value}</output>
           <CopyButton value={value} />
           <button type="button" className="btn btn-sm" onClick={() => setValue(null)}><EyeOff size={14} />Hide</button>
           <span className="muted small">{field === "totp" ? `valid for ${left}s` : `hides in ${left}s`}</span>

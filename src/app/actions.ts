@@ -15,7 +15,7 @@ import { ENTITIES, LEVELS, isKind, type Kind, type Level } from "@/lib/entities"
 import { createEntry, deleteEntry, getEntry, parseForm, restoreRevision, updateEntry } from "@/lib/store";
 import { fetchCertificate, type FetchedCert } from "@/lib/certs";
 import { deleteFolder, descendantIds, getFolder, listFolders, loadTree, moveEntry, resolveFolder, type OrgTree } from "@/lib/folders";
-import { FOLDER_ICONS, DEFAULT_PORTS } from "@/lib/entities";
+import { FOLDER_ICONS, DEFAULT_PORTS, defFor, isItemType } from "@/lib/entities";
 import { appendLink, resolveCredential, setLinkedCredentials } from "@/lib/credentials";
 import { snapshotOf } from "@/lib/store";
 
@@ -177,9 +177,10 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
       if (kind === "assets") await saveLinks(user, orgId, id, String(values.name), values.credentialSource === "linked" ? form.getAll("credentialIds").map(String) : []);
       target = id;
     } else {
-      const values = await parseForm(kind, orgId, form, null);
+      const type = kind === "items" ? str(form, "type") : undefined;
+      const values = await parseForm(kind, orgId, form, null, type);
       const folderId = await resolveFolder(orgId, form.get("folderId"));
-      target = await createEntry(kind, orgId, values, user.id, folderId);
+      target = await createEntry(kind, orgId, values, user.id, folderId, type);
       if (kind === "assets" && values.credentialSource === "linked") {
         await saveLinks(user, orgId, target, String(values.name), form.getAll("credentialIds").map(String));
       }
@@ -244,6 +245,9 @@ export type EntryInfo = {
   credentialName?: string; source: "direct" | "linked" | "user" | "none"; problem?: string;
   username?: string; hasPassword: boolean; hasTotp: boolean; canReveal: boolean;
   hostname?: string; connect?: { protocol: string; href: string };
+  // Item entries: their secret fields, and plain fields worth a "Copy" action.
+  secrets?: { name: string; label: string; multiline?: boolean }[];
+  copies?: { label: string; value: string }[];
 };
 
 // What the right-click menu and the item header can offer. Contains no secrets.
@@ -253,6 +257,15 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
     const { user, level } = await requireOrg(orgId);
     const entry = await getEntry(kind, orgId, id);
     if (!entry) return { error: "This item no longer exists." };
+    if (kind === "items") {
+      const fields = defFor(kind, entry.type).fields;
+      return {
+        source: "direct", hasPassword: false, hasTotp: false, canReveal: level === "editor" || level === "manager",
+        username: (entry.username as string | null) ?? undefined,
+        secrets: fields.filter((f) => f.kind === "secret" && entry[f.name]).map((f) => ({ name: f.name, label: f.label, multiline: f.multiline })),
+        copies: fields.filter((f) => f.copy && f.name !== "username" && entry[f.name]).map((f) => ({ label: f.label, value: String(entry[f.name]) })),
+      };
+    }
     const r = await resolveCredential(user, kind, entry);
     const info: EntryInfo = {
       source: r.source, problem: r.problem, credentialName: r.credential?.name,
@@ -278,12 +291,21 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
 
 export type RevealResult = { value?: string; next?: string; remaining?: number; period?: number; digits?: number; error?: string };
 
-export async function revealForEntryAction(orgId: string, kindRaw: string, id: string, field: "password" | "totp", purpose: "view" | "copy" = "view"): Promise<RevealResult> {
+export async function revealForEntryAction(orgId: string, kindRaw: string, id: string, field: string, purpose: "view" | "copy" = "view"): Promise<RevealResult> {
   try {
     const kind = kindOrThrow(kindRaw);
     const { user, level } = await requireOrg(orgId);
     const entry = await getEntry(kind, orgId, id);
     if (!entry) return { error: "This item no longer exists." };
+    if (kind === "items") {
+      const f = isItemType(entry.type) ? defFor(kind, entry.type).fields.find((x) => x.name === field && x.kind === "secret") : undefined;
+      if (!f) return { error: "That field is not a secret of this entry." };
+      if (level !== "editor" && level !== "manager") return { error: "You do not have permission to reveal secrets in this organization." };
+      if (!entry[field]) return { error: `No ${f.label.toLowerCase()} is stored.` };
+      await audit(user, `items.${purpose === "copy" ? "copied" : "revealed"}`, { orgId, entityType: kind, entityId: id, detail: `${entry.name}: ${f.label}` });
+      return { value: decryptSecret(String(entry[field])) };
+    }
+    if (field !== "password" && field !== "totp") return { error: "Unknown field." };
     const r = await resolveCredential(user, kind, entry);
     if (!r.credential) return { error: r.problem ?? "No credential is available." };
     if (r.source !== "user" && level !== "editor" && level !== "manager") {
@@ -312,8 +334,8 @@ export async function revealForEntryAction(orgId: string, kindRaw: string, id: s
   }
 }
 
-export async function revealSecretAction(orgId: string, id: string, field: "password" | "totp") {
-  return revealForEntryAction(orgId, "credentials", id, field);
+export async function revealSecretAction(orgId: string, id: string, field: string, kind = "credentials") {
+  return revealForEntryAction(orgId, kind, id, field);
 }
 
 export async function fetchCertAction(orgId: string, host: string, port: number): Promise<{ cert?: FetchedCert; error?: string }> {

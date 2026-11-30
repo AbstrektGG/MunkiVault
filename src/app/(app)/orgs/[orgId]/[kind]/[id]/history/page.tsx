@@ -4,7 +4,7 @@ import { RotateCcw } from "lucide-react";
 import { restoreAction } from "@/app/actions";
 import { can, requireOrg } from "@/lib/access";
 import { diffLines, type DiffLine } from "@/lib/diff";
-import { ENTITIES, isKind, optionLabel, type FieldDef } from "@/lib/entities";
+import { ENTITIES, defFor, isKind, optionLabel, type FieldDef } from "@/lib/entities";
 import { fmtDateTime } from "@/lib/format";
 import { getEntry, listEntries, listRevisions } from "@/lib/store";
 import { ConfirmButton } from "@/components/ui";
@@ -32,7 +32,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ orgId:
   const { level } = await requireOrg(orgId);
   const entry = await getEntry(kind, orgId, id);
   if (!entry) notFound();
-  const def = ENTITIES[kind];
+  const def = defFor(kind, entry.type);
   const revs = await listRevisions(kind, orgId, id);
   const assetNames = new Map(kind === "assets" ? [] : (await listEntries("assets", orgId)).map((a) => [a.id, a.name]));
 

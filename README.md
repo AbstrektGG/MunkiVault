@@ -10,6 +10,8 @@ single sign-on.
 | Area | What it does |
 | --- | --- |
 | Layout | Remote Desktop Manager style: the app menu (collapsible to an icon rail), then a tree pane showing one vault at a time with a vault picker, filter and resizable width, then the selected item's details |
+| Add entry picker | Right-click anything in the tree (or use Add entry) to choose from 28 entry types grouped like Remote Desktop Manager: Sessions, Credential management, Keys and certificates, Information, Contact, Document, VPN, Scripts and tools, Folder. Search, keyboard selection, and starred favourites that also appear directly in the right-click menu |
+| Entry types | System (with RDP, SSH, VNC and web presets), Username and password, OTP, Certificate, Document, plus API key, Secret, Connection string, Azure service principal, Web login, SSH key, PGP key, JWT, Software license, Domain name, Wi-Fi, Email account, Alarm code, Bank information, Credit card, Contact, VPN and Script. Each has its own fields; secret fields are encrypted, viewable and copyable from the menu; expiry dates (licenses, domains, API keys, client secrets, cards) show on Expirations |
 | Right-click menu | On any tree item: Open, Connect, Copy username, Copy password, Copy OTP, View password, View OTP, Copy host, Edit properties. Folders offer New folder and New item. Shift+F10 opens it from the keyboard. The same actions sit in each item's header |
 | Device credentials | Set on the device: none, one or more linked credentials (the first is the default), or each user's personal vault. One credential can serve many devices; its page lists them under Used by. RDP files carry the username, never the password |
 | Personal vaults | Every user has a private vault that nobody else, administrators included, can open. A device set to "each user's personal vault" uses the credential with a given name from whoever is signed in, and every use is audited under that person |
@@ -117,6 +119,8 @@ Keep one local administrator as a break-glass account.
   reveal another user's vault. Administrators can still see in the audit log that someone used
   their personal credential on a device (never the secret itself).
 - **Markdown**: sanitised with DOMPurify before rendering.
+- **Forms**: every form posts to its server action even before the page's JavaScript has loaded,
+  so a fast submit can never fall back to a GET that would put passwords in the URL.
 - **One-time codes**: OTP setup keys are encrypted like passwords and never sent to the browser.
   Codes are generated on the server; QR codes are decoded in the browser and the result goes into
   the form like typed input. Viewing codes is logged once per five minutes per person and item (a
@@ -129,6 +133,11 @@ Known limits: counter-based (HOTP) codes and Google Authenticator export QR code
 (scan each service's own QR code instead). Other limits: sign-in throttling is held in memory (per process), there is no
 second factor for local accounts (use SSO with MFA at the identity provider), certificate checks run
 on demand rather than on a schedule, and there are no expiry notifications yet.
+
+## Logo
+
+The MunkiVault mark is `src/components/Logo.tsx` (inline, so it follows light and dark themes) and
+`src/app/icon.svg` (the favicon). The accent colour is taken from the logo's teal.
 
 ## Design tokens
 
@@ -153,8 +162,10 @@ src/app/(app)/          Signed-in pages
 Moving an item between folders is recorded in the audit log but does not create a new version, since
 it does not change the item itself.
 
-Adding a field to an entry type is a column in `schema.ts`, a line in `entities.ts` and
-`npm run db:generate`; forms, detail pages and history pick it up.
+Adding a field to a core entry type is a column in `schema.ts`, a line in `entities.ts` and
+`npm run db:generate`; forms, detail pages and history pick it up. The additional entry types
+(`ITEM_TYPES` in `src/lib/entities.ts`) share one table with their fields in a JSON column, so a new
+type or field there needs no migration: add it to the list and it appears in the picker.
 
 ## Updating an existing install
 

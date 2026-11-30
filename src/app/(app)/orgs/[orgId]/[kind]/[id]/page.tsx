@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { deleteEntryAction, entryInfoAction } from "@/app/actions";
 import { can, requireOrg } from "@/lib/access";
-import { ENTITIES, isKind, optionLabel, type FieldDef } from "@/lib/entities";
+import { ENTITIES, defFor, isKind, optionLabel, type FieldDef } from "@/lib/entities";
 import { fmtDateTime } from "@/lib/format";
 import { getEntry, linkedEntries } from "@/lib/store";
 import { devicesUsing, linkedCredentials } from "@/lib/credentials";
@@ -30,7 +30,7 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
   const { level } = await requireOrg(orgId);
   const entry = await getEntry(kind, orgId, id);
   if (!entry) notFound();
-  const def = ENTITIES[kind];
+  const def = defFor(kind, entry.type);
   const base = `/orgs/${orgId}/${kind}/${id}`;
   const canEdit = can(level, "editor");
 
@@ -41,15 +41,18 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
     ? await Promise.all([linkedCredentials(id), linkedEntries("certificates", orgId, id)])
     : [[], []];
   const usedBy = kind === "credentials" ? await devicesUsing(id) : [];
-  const info = kind === "assets" || kind === "credentials" || kind === "otp" ? await entryInfoAction(orgId, kind, id) : null;
+  const info = kind === "assets" || kind === "credentials" || kind === "otp" || kind === "items" ? await entryInfoAction(orgId, kind, id) : null;
   const source = String(entry.credentialSource ?? "none");
 
   function value(f: FieldDef) {
     const v = entry![f.name] as string | number | null;
     if (f.kind === "secret" && f.name === "totp") return v ? <LiveOtp target={{ orgId, kind, id, name: entry!.name }} canReveal={canEdit} large={kind === "otp"} /> : null;
-    if (f.kind === "secret") return v ? <SecretReveal orgId={orgId} id={id} field={f.name as "password" | "totp"} canReveal={canEdit} /> : null;
+    if (f.kind === "secret") return v ? <SecretReveal orgId={orgId} id={id} kind={kind} field={f.name} canReveal={canEdit} multiline={f.multiline} /> : null;
     if (v === null || v === "") return null;
     if (f.kind === "markdown") return <Markdown source={String(v)} />;
+    if (f.kind === "code") return <div className="code-block"><pre>{String(v)}</pre><CopyButton value={String(v)} /></div>;
+    if (f.copy && f.kind === "textarea") return <div className="code-block"><pre>{String(v)}</pre><CopyButton value={String(v)} /></div>;
+    if (f.copy) return <span className="row"><span className={f.mono ? "mono" : undefined}>{v}</span><CopyButton value={String(v)} /></span>;
     if (f.kind === "asset") return linkedAsset ? <Link href={`/orgs/${orgId}/assets/${linkedAsset.id}`}>{linkedAsset.name}</Link> : null;
     if (f.kind === "select") return optionLabel(f, v);
     if (f.kind === "date") return <span className="row">{fmtDate(String(v))}{EXPIRY_FIELDS.includes(f.name) ? <ExpiryBadge date={String(v)} /> : null}</span>;
@@ -87,7 +90,7 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
         <section className="card card-body">
           <dl className="fields">
             {body.map(({ f, node }) => (
-              <div key={f.name} className={f.wide || (kind === "otp" && f.name === "totp") ? "wide" : undefined}><dt>{f.name === "totp" ? "Current code" : f.label}</dt><dd>{node}</dd></div>
+              <div key={f.name} className={f.wide || f.multiline || (kind === "otp" && f.name === "totp") ? "wide" : undefined}><dt>{f.name === "totp" ? "Current code" : f.label}</dt><dd>{node}</dd></div>
             ))}
           </dl>
         </section>

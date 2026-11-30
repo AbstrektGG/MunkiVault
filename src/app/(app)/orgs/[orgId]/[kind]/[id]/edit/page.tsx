@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireOrg } from "@/lib/access";
-import { ENTITIES, isKind } from "@/lib/entities";
+import { defFor, isKind } from "@/lib/entities";
 import { getEntry, listEntries } from "@/lib/store";
 import { folderOptions, listFolders } from "@/lib/folders";
 import { linkedCredentials } from "@/lib/credentials";
@@ -12,7 +12,7 @@ export default async function EditEntry({ params }: { params: Promise<{ orgId: s
   await requireOrg(orgId, "editor");
   const entry = await getEntry(kind, orgId, id);
   if (!entry) notFound();
-  const def = ENTITIES[kind];
+  const def = defFor(kind, entry.type);
   const assets = kind === "assets" ? [] : (await listEntries("assets", orgId)).map((a) => ({ id: a.id, name: a.name }));
   // Ciphertext stays on the server; the form only learns which secrets exist.
   const values: Record<string, string | number | null> = {};
@@ -27,7 +27,7 @@ export default async function EditEntry({ params }: { params: Promise<{ orgId: s
     <div className="stack">
       <h2>Edit {entry.name}</h2>
       <EntryForm kind={kind} orgId={orgId} id={id} version={entry.version} values={values} stored={stored} assets={assets}
-        folders={folderOptions(await listFolders(orgId))} folderId={(entry.folderId as string | null) ?? null}
+        folders={folderOptions(await listFolders(orgId))} folderId={(entry.folderId as string | null) ?? null} type={kind === "items" ? String(entry.type) : undefined}
         credentialOptions={credentialOptions} linkedIds={linkedIds} cancelHref={`/orgs/${orgId}/${kind}/${id}`} />
     </div>
   );

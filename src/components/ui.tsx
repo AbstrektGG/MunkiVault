@@ -22,8 +22,10 @@ export function Message({ state }: { state: FormState }) {
   return null;
 }
 
-// A form bound to a server action that reports { error } or { ok }. It is submitted by hand so
-// that React does not clear what was typed when the server reports an error.
+// A form bound to a server action that reports { error } or { ok }. Once the page is interactive it
+// is submitted by hand, so React does not clear what was typed when the server reports an error.
+// `action` is still set so a submit before JavaScript has loaded posts to the server action instead
+// of falling back to a GET that would put the fields (passwords included) in the URL.
 export function ActionForm({ action, children, className, resetOnOk }: {
   action: (prev: FormState, form: FormData) => Promise<FormState>; children: ReactNode; className?: string; resetOnOk?: boolean;
 }) {
@@ -35,7 +37,7 @@ export function ActionForm({ action, children, className, resetOnOk }: {
     ref.current.querySelectorAll<HTMLInputElement>("input[type=password]").forEach((el) => { el.value = ""; });
   }, [state, resetOnOk]);
   return (
-    <form ref={ref} className={className} onSubmit={(e) => {
+    <form ref={ref} className={className} action={formAction} onSubmit={(e) => {
       e.preventDefault();
       const data = new FormData(e.currentTarget);
       startTransition(() => formAction(data));

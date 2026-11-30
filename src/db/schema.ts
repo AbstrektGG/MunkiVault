@@ -107,6 +107,16 @@ export const otps = pgTable("otps", {
   notes: text("notes"),
 }, (t) => [index("otps_org_idx").on(t.orgId)]);
 
+// Every other entry type (API key, SSH key, contact, VPN, domain, ...). Field values live in `data`;
+// secret fields are AES-256-GCM ciphertext there. `expiresAt` and `searchText` are derived on save.
+export const items = pgTable("items", {
+  ...entry(),
+  type: text("type").notNull(),
+  data: jsonb("data").notNull().default({}).$type<Record<string, string | number | null>>(),
+  expiresAt: date("expires_at"),
+  searchText: text("search_text"),
+}, (t) => [index("items_org_idx").on(t.orgId), index("items_expires_idx").on(t.expiresAt)]);
+
 // A device can use several credentials and a credential can serve many devices. The lowest position is the default.
 export const assetCredentials = pgTable("asset_credentials", {
   assetId: uuid("asset_id").notNull().references(() => assets.id, { onDelete: "cascade" }),

@@ -4,7 +4,7 @@ import { Fragment, startTransition, useActionState, useRef, useState } from "rea
 import Link from "next/link";
 import { ArrowUp, Download, KeyRound, Wand2, X } from "lucide-react";
 import { fetchCertAction, saveEntryAction } from "@/app/actions";
-import { CREDENTIAL_SOURCES, ENTITIES, type FieldDef, type Kind, lowerLabel } from "@/lib/entities";
+import { CREDENTIAL_SOURCES, defFor, type FieldDef, type Kind, lowerLabel } from "@/lib/entities";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { OtpScan, type ScannedOtp } from "./OtpScan";
 import { PasswordGenerator } from "./PasswordGenerator";
@@ -24,6 +24,8 @@ type Props = {
   linkedIds?: string[];
   // Credentials only: a device to link the new credential to once it is created.
   linkTo?: string | null;
+  // Item entries only: the entry type (API key, SSH key, contact, ...).
+  type?: string;
 };
 
 function CredentialSource({ initialSource, vaultKey, options, initialLinked }: {
@@ -75,8 +77,8 @@ function CredentialSource({ initialSource, vaultKey, options, initialLinked }: {
   );
 }
 
-export function EntryForm({ kind, orgId, id, version, values, stored, assets, folders, folderId, cancelHref, credentialOptions = [], linkedIds = [], linkTo }: Props) {
-  const def = ENTITIES[kind];
+export function EntryForm({ kind, orgId, id, version, values, stored, assets, folders, folderId, cancelHref, credentialOptions = [], linkedIds = [], linkTo, type }: Props) {
+  const def = defFor(kind, type);
   const [state, action, pending] = useActionState(saveEntryAction.bind(null, kind, orgId, id), null);
   const formRef = useRef<HTMLFormElement>(null);
   const [generatorFor, setGeneratorFor] = useState<string | null>(null);
@@ -122,6 +124,8 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
         return <MarkdownEditor name={f.name} defaultValue={String(value)} rows={kind === "documents" ? 22 : 8} />;
       case "textarea":
         return <textarea {...common} rows={4} defaultValue={String(value)} />;
+      case "code":
+        return <textarea {...common} className="mono" rows={12} spellCheck={false} defaultValue={String(value)} />;
       case "select":
       {
         // Keep a stored value that is not one of the usual choices (for example a 45 second OTP period).
@@ -145,9 +149,14 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
         return (
           <>
             <div className="input-row">
-              <input {...common} type="text" className="mono" autoComplete="off" spellCheck={false} data-1p-ignore
-                placeholder={has ? "Stored. Leave empty to keep the current value." : ""} />
-              {f.name === "password" ? (
+              {f.multiline ? (
+                <textarea {...common} className="mono" rows={6} autoComplete="off" spellCheck={false} data-1p-ignore
+                  placeholder={has ? "Stored. Leave empty to keep the current value." : ""} />
+              ) : (
+                <input {...common} type="text" className="mono" autoComplete="off" spellCheck={false} data-1p-ignore
+                  placeholder={has ? "Stored. Leave empty to keep the current value." : ""} />
+              )}
+              {f.name === "password" || f.name === "wifiPassword" ? (
                 <button type="button" className="btn" onClick={() => setGeneratorFor(generatorFor === f.name ? null : f.name)}>
                   <Wand2 size={14} />Generate
                 </button>
@@ -173,13 +182,15 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
   }
 
   return (
-    // Submitted by hand so that React does not reset the fields when the server reports an error.
-    <form ref={formRef} className="card card-body" onSubmit={(e) => {
+    // Submitted by hand so that React does not reset the fields when the server reports an error;
+    // `action` covers a submit before JavaScript has loaded (it must never fall back to a GET).
+    <form ref={formRef} className="card card-body" action={action} onSubmit={(e) => {
       e.preventDefault();
       const data = new FormData(e.currentTarget);
       startTransition(() => action(data));
     }}>
       <input type="hidden" name="version" value={version} />
+      {type ? <input type="hidden" name="type" value={type} /> : null}
       {linkTo ? <input type="hidden" name="linkTo" value={linkTo} /> : null}
       <div className="form-grid">
         {def.fields.map((f, i) => f.name === "userVaultKey" || (kind === "otp" && ["algorithm", "digits", "period"].includes(f.name)) ? null
@@ -212,7 +223,7 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
           </div>
         ) : (
           <Fragment key={f.name}>
-            <div className={f.wide ? "wide" : undefined}>
+            <div className={f.wide || f.multiline ? "wide" : undefined}>
               <label htmlFor={f.name}>{f.label}{f.required ? " *" : ""}</label>
               {control(f)}
               {f.name === "host" && fetching ? <div className="help" role="status">{fetching}</div> : f.help ? <div className="help">{f.help}</div> : null}

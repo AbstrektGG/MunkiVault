@@ -15,10 +15,13 @@
   --mv-text: #171a16;
   --mv-text-muted: #5b6257;
 
-  --mv-accent: #1f6b4f;
-  --mv-accent-hover: #17543d;
+  /* Accent taken from the logo's teal */
+  --mv-accent: #0f5161;
+  --mv-accent-hover: #0a3e4b;
   --mv-accent-contrast: #ffffff;
-  --mv-accent-soft: #e0efe8;
+  --mv-accent-soft: #ddecef;
+  --mv-logo-ink: #0f5161;
+  --mv-logo-paper: #ffffff;
 
   --mv-danger: #b3261e;
   --mv-danger-soft: #fbe6e4;
@@ -42,7 +45,7 @@
   --mv-radius-md: 7px;
   --mv-radius-lg: 10px;
   --mv-shadow: 0 1px 2px rgba(20, 24, 18, 0.06), 0 8px 24px rgba(20, 24, 18, 0.06);
-  --mv-focus: 0 0 0 3px rgba(31, 107, 79, 0.35);
+  --mv-focus: 0 0 0 3px rgba(15, 81, 97, 0.35);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -55,10 +58,12 @@
     --mv-text: #eceee9;
     --mv-text-muted: #a2a99c;
 
-    --mv-accent: #5fc39a;
-    --mv-accent-hover: #7bd2ad;
-    --mv-accent-contrast: #0c1f17;
-    --mv-accent-soft: #1b3329;
+    --mv-accent: #63bccf;
+    --mv-accent-hover: #86cddc;
+    --mv-accent-contrast: #082b33;
+    --mv-accent-soft: #15323a;
+    --mv-logo-ink: #63bccf;
+    --mv-logo-paper: #e8f3f5;
 
     --mv-danger: #f28b82;
     --mv-danger-soft: #3b1d1b;
@@ -76,6 +81,6 @@
     --mv-icon-org: #a2a99c;
 
     --mv-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --mv-focus: 0 0 0 3px rgba(95, 195, 154, 0.4);
+    --mv-focus: 0 0 0 3px rgba(99, 188, 207, 0.4);
   }
 }

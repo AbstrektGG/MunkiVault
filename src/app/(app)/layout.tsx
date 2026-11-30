@@ -7,6 +7,7 @@ import { ensurePersonalVault } from "@/lib/vault";
 import { AppNav } from "@/components/AppNav";
 import { TreePanel } from "@/components/TreePanel";
 import { Overlays } from "@/components/Overlays";
+import { AddEntryPicker } from "@/components/AddEntryPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <div className="content">{children}</div>
       </div>
       <Overlays />
+      <AddEntryPicker />
     </div>
   );
 }

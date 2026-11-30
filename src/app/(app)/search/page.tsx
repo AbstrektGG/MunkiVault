@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { and, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, certificates, credentials, documents, otps } from "@/db/schema";
+import { assets, certificates, credentials, documents, items, otps } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { accessibleOrgs } from "@/lib/access";
-import { ENTITIES, type Kind } from "@/lib/entities";
+import { ENTITIES, ITEM_TYPES, type Kind } from "@/lib/entities";
 import { Empty, PageHead } from "@/components/server";
 
 export const metadata = { title: "Search" };
@@ -20,7 +20,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   if (q.length >= 2 && ids.length) {
     const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
     const any = (...cols: Parameters<typeof ilike>[0][]) => or(...cols.map((c) => ilike(c, like))) as SQL;
-    const [a, c, s, d, o] = await Promise.all([
+    const [a, c, s, d, o, it] = await Promise.all([
       db.select({ id: assets.id, orgId: assets.orgId, name: assets.name, extra: assets.hostname }).from(assets)
         .where(and(inArray(assets.orgId, ids), any(assets.name, assets.hostname, assets.ipAddress, assets.serialNumber, assets.os, assets.notes))).limit(50),
       db.select({ id: credentials.id, orgId: credentials.orgId, name: credentials.name, extra: credentials.username }).from(credentials)
@@ -31,9 +31,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         .where(and(inArray(documents.orgId, ids), any(documents.name, documents.content))).limit(50),
       db.select({ id: otps.id, orgId: otps.orgId, name: otps.name, extra: otps.account }).from(otps)
         .where(and(inArray(otps.orgId, ids), any(otps.name, otps.issuer, otps.account, otps.notes))).limit(50),
+      db.select({ id: items.id, orgId: items.orgId, name: items.name, extra: items.type }).from(items)
+        .where(and(inArray(items.orgId, ids), any(items.name, items.searchText))).limit(50),
     ]);
     const tag = (rows: Omit<Hit, "kind">[], kind: Kind) => rows.map((r) => ({ ...r, kind }));
-    hits = [...tag(a, "assets"), ...tag(c, "credentials"), ...tag(s, "certificates"), ...tag(d, "documents"), ...tag(o, "otp")];
+    hits = [...tag(a, "assets"), ...tag(c, "credentials"), ...tag(s, "certificates"), ...tag(d, "documents"), ...tag(o, "otp"), ...tag(it.map((r) => ({ ...r, extra: ITEM_TYPES[r.extra ?? ""]?.label ?? r.extra })), "items")];
   }
   const matchedOrgs = q.length >= 2 ? orgs.filter((o) => o.name.toLowerCase().includes(q.toLowerCase())) : [];
   return (

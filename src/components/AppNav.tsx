@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   Building2, CalendarClock, KeyRound, LayoutDashboard, LockKeyhole, LogOut, PanelLeftClose, PanelLeftOpen, ScrollText,
-  Settings, Timer, UserCog, Users, Vault,
+  Settings, Timer, UserCog, Users,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions";
+import { Logo } from "./Logo";
 
 function Item({ href, icon, label, exact, collapsed }: { href: string; icon: ReactNode; label: string; exact?: boolean; collapsed: boolean }) {
   const path = usePathname();
@@ -29,7 +30,7 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
   return (
     <aside className={`sidebar${collapsed ? " collapsed" : ""}`} aria-label="Application menu">
       <div className="sidebar-top">
-        <Link href="/" className="brand" title="MunkiVault"><span className="brand-mark"><Vault size={16} /></span><span className="nav-label">MunkiVault</span></Link>
+        <Link href="/" className="brand" title="MunkiVault"><Logo size={30} /><span className="nav-label">MunkiVault</span></Link>
         <button type="button" className="btn btn-ghost btn-icon collapse-btn" onClick={toggle}
           aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}>
           {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
