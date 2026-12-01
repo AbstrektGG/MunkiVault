@@ -208,23 +208,20 @@ type or field there needs no migration: add it to the list and it appears in the
 
 ## Updating an existing install
 
+With Docker: `./scripts/update.sh`.
+
+With npm: stop the server (Ctrl+C), then
+
 ```bash
-git pull
+./scripts/update-local.sh
 ```
 
 ```bash
-npm install
+npm start
 ```
 
-```bash
-npm run db:migrate
-```
-
-```bash
-npm run build
-```
-
-Then restart with `npm start`. `db:migrate` reads `DATABASE_URL` from the shell, so export it first.
+The script pulls the latest code, installs any new packages, applies database changes (reading
+`DATABASE_URL` from `.env.local`) and builds.
 
 ## Tests
 
