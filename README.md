@@ -142,7 +142,7 @@ before, so existing secrets stay readable), offers to copy your existing data ac
 and starts MunkiVault and its own PostgreSQL at http://localhost:3000. Both restart by themselves when
 Docker starts.
 
-To update to the latest version, one command:
+To update to the latest release (from the Munki download server), one command:
 
 ```bash
 ./scripts/update.sh
@@ -290,20 +290,37 @@ type or field there needs no migration: add it to the list and it appears in the
 
 ## Updating an existing install
 
-With Docker: `./scripts/update.sh`.
+Updates come from the Munki download server (the admin plane), the same place the MunkiWho Linux
+server updates from, never from GitHub. Settings, Licence and updates says when a new version is out.
 
-With npm: stop the server (Ctrl+C), then
+With Docker:
+
+```bash
+./scripts/update.sh
+```
+
+With npm, stop the server (Ctrl+C), then:
 
 ```bash
 ./scripts/update-local.sh
 ```
 
+Both ask the server for the current release, download it, check it against its published SHA-256,
+back up (Docker: the database and attachments too), install it and rebuild. If the new version does
+not start or build, the previous code is put back. Your `.env` files, data, backups and your own
+certificates in `certs/` are kept, and the replaced code is saved in `backups/`. Add `--check` to
+only see whether a newer version exists.
+
+### Publishing a release
+
+Raise `version` in `package.json`, commit, then:
+
 ```bash
-npm start
+./scripts/make-release.sh
 ```
 
-The script pulls the latest code, installs any new packages, applies database changes (reading
-`DATABASE_URL` from `.env.local`) and builds.
+Upload the file it makes, `dist/munkivault-<version>.tar.gz`, in the admin console under Downloads,
+on the MunkiVault row. Installs see it within 6 hours.
 
 ## Tests
 

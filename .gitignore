@@ -10,3 +10,4 @@ certs/*
 data/
 .env.*
 !.env.example
+dist/
