@@ -47,6 +47,35 @@ single sign-on.
 | Audit log | Sign-ins, reveals, changes, access changes and RDP downloads, with actor and IP |
 | Search | Across systems, credentials, certificates and documents you can access. Secrets are never searched |
 
+## Licensing
+
+MunkiVault is included with a MunkiWho licence and runs on your own server only. Under Settings,
+Licence and updates, enter your MunkiWho licence key: the same key your MunkiWho server uses. It is
+stored encrypted, or can be set with `MUNKIVAULT_LICENSE_KEY` instead.
+
+Every 12 hours MunkiVault sends the key and its version number to the Munki licence server
+(`https://api.munkisee.com`) and nothing else. It is licensed while that key's MunkiWho licence is
+active and its plan includes MunkiVault (every MunkiWho plan does).
+
+| State | What it means |
+| --- | --- |
+| Licensed | The last check-in confirmed the licence |
+| Activating | A key is entered but has not checked in yet. Allowed for 7 days after install |
+| Licensed, server unreachable | Check-ins are failing. Keeps working for 7 days after the last good one |
+| Not licensed | No key, a key without MunkiWho, or an inactive licence |
+
+When MunkiVault is not licensed it becomes **read-only**, and it never locks anybody out of what
+is already stored. Everyone can still sign in, view, reveal, copy and export. Nobody can create,
+edit or delete entries, folders, organizations, access grants or checklist templates until the
+licence is fixed. A banner on every page says why.
+
+## Update notices
+
+Every 6 hours MunkiVault asks the Munki download server for the current release
+(`GET /updates/munkivault`). When a newer version exists, administrators see a notice and Settings,
+Licence and updates shows the command to run (see [Updating an existing install](#updating-an-existing-install)).
+MunkiVault never installs anything by itself. Set `MUNKIVAULT_UPDATE_CHECK=off` to stop checking.
+
 ## Running with npm (development)
 
 Requires Node 22 and PostgreSQL 14 or newer.
@@ -132,6 +161,9 @@ Notes:
 | `OIDC_NAME` | Label on the sign-in button |
 | `OIDC_ALLOWED_DOMAINS` | Comma separated email domains allowed through SSO. Empty allows any |
 | `OIDC_AUTO_PROVISION` | `true` creates an account on first SSO sign-in, `false` requires an administrator to add the user first |
+| `MUNKIVAULT_LICENSE_KEY` | Your MunkiWho licence key. Optional: a key saved under Settings, Licence and updates takes over from this |
+| `MUNKIVAULT_LICENSE_SERVER_URL` | The licence and download server. Default `https://api.munkisee.com`; change only when told to |
+| `MUNKIVAULT_UPDATE_CHECK` | `off` stops the update check |
 
 ### Integrations
 

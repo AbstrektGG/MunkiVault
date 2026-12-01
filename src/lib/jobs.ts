@@ -3,9 +3,12 @@ import { checkBreaches } from "./breach";
 import { runSync } from "./entra";
 import { digestDue, markDigest, sendDigest } from "./notify";
 import { breachSettings, entraConnections, readSetting, writeSetting } from "./settings";
+import { checkLicence, licenceCheckDue } from "./licence";
+import { checkForUpdates, updateCheckDue } from "./updates";
 
-// Background work, run inside the app process every few minutes: the daily alert summary, the daily
-// breached-password check and the daily Entra ID sync. Set MUNKIVAULT_JOBS=off to turn it off.
+// Background work, run inside the app process every few minutes: the licence check-in (every 12 hours),
+// the update check (every 6 hours), the daily alert summary, the daily breached-password check and the
+// daily Entra ID sync. Set MUNKIVAULT_JOBS=off to turn it off.
 const EVERY = 5 * 60_000;
 const DAY = 24 * 3_600_000;
 let running = false;
@@ -14,6 +17,16 @@ export async function runDueJobs(now = new Date()) {
   if (running) return;
   running = true;
   try {
+    // First, and on their own: neither should wait behind, or be stopped by, a slow sync.
+    if (await licenceCheckDue(now.getTime())) {
+      const l = await checkLicence();
+      if (l.error) console.warn("MunkiVault licence check:", l.error);
+    }
+    if (await updateCheckDue(now.getTime())) {
+      const u = await checkForUpdates();
+      if (u.error) console.warn("MunkiVault update check:", u.error);
+    }
+
     const day = await digestDue(now);
     if (day) { await markDigest(day); await sendDigest(); }
 

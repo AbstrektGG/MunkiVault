@@ -11,6 +11,7 @@ import { TreePanel } from "@/components/TreePanel";
 import { Overlays } from "@/components/Overlays";
 import { AddEntryPicker } from "@/components/AddEntryPicker";
 import { IconPicker } from "@/components/IconPicker";
+import { LicenceNotice } from "@/components/LicenceNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <AppNav user={{ name: user.name, email: user.email, isAdmin: user.role === "admin" }} vaultId={vault.id} initialCollapsed={collapsed} />
       <TreePanel personalId={vault.id} vaults={orgs.filter((o) => perms[o.id]).map((o) => ({ id: o.id, name: o.name, kind: o.kind, perms: perms[o.id] }))} />
       <div className="main">
+        <LicenceNotice isAdmin={user.role === "admin"} />
         <header className="topbar">
           <form action="/search" className="search" role="search">
             <Search size={15} />

@@ -10,6 +10,7 @@ import {
   passwordProblem, recordLoginFailure, requireAdmin, requireUser,
 } from "@/lib/auth";
 import { audit, has, isUuid, requireOrg } from "@/lib/access";
+import { isLicensed, READ_ONLY_MESSAGE } from "@/lib/licence";
 import { decryptSecret, hashPassword, otpCode, verifyPassword, type OtpAlgorithm } from "@/lib/crypto";
 import { ENTITIES, isKind, type Kind } from "@/lib/entities";
 import { createEntry, deleteEntry, getEntry, parseForm, restoreRevision, updateEntry } from "@/lib/store";
@@ -117,6 +118,7 @@ export async function saveOrgAction(orgId: string | null, _prev: FormState, form
     revalidatePath("/", "layout");
   } else {
     const user = await requireAdmin();
+    if (!(await isLicensed())) return { error: READ_ONLY_MESSAGE };
     const [row] = await db.insert(organizations).values({ name, kind, description }).returning({ id: organizations.id });
     id = row.id;
     await audit(user, "org.created", { orgId: id, detail: name });

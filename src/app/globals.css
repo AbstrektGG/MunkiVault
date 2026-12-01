@@ -445,6 +445,16 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .alert { padding: 9px 12px; border-radius: var(--mv-radius-md); border: 1px solid; font-size: 13.5px; }
 .alert-error { color: var(--mv-danger); background: var(--mv-danger-soft); border-color: var(--mv-danger); }
 .alert-ok { color: var(--mv-success); background: var(--mv-success-soft); border-color: var(--mv-success); }
+.alert-warning { color: var(--mv-warning); background: var(--mv-warning-soft); border-color: var(--mv-warning-fill); }
+
+/* Licence and update notices, above every page */
+.notice-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 30px; font-size: 13px; font-weight: 500; border-bottom: 1px solid; }
+.notice-bar a { font-weight: 700; }
+.notice-bar.bad { color: var(--mv-danger); background: var(--mv-danger-soft); border-color: var(--mv-danger-fill); }
+.notice-bar.bad a { color: var(--mv-danger); }
+.notice-bar.warn { color: var(--mv-warning); background: var(--mv-warning-soft); border-color: var(--mv-warning-fill); }
+.notice-bar.warn a { color: var(--mv-warning); }
+.notice-bar.info { color: var(--mv-text); background: var(--mv-accent-soft); border-color: var(--mv-border); }
 
 .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.3; background: var(--mv-surface-2); color: var(--mv-text-muted); white-space: nowrap; }
 .badge-accent { background: var(--mv-accent-soft); color: var(--mv-accent); }
