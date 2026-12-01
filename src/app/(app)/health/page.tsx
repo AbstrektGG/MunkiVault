@@ -40,7 +40,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="stack">
-      <PageHead title="Password health">
+      <PageHead eyebrow="Vault" title="Password health" sub="Weak, reused, old and breached passwords in every vault you can use secrets in.">
         <form className="row">
           <select name="org" defaultValue={sp.org ?? ""} aria-label="Vault" style={{ width: 230 }}>
             <option value="">All vaults I can use secrets in</option>

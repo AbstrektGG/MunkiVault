@@ -2,7 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { daysUntil, expiryLabel, fmtDate, fmtDateTime, urgency } from "@/lib/format";
 
-export function PageHead({ title, crumbs, children }: { title: ReactNode; crumbs?: [string, string][]; children?: ReactNode }) {
+// The suite page header: an eyebrow naming the area (or the breadcrumbs, which take its place), the
+// title, and an optional sentence saying what the page covers.
+export function PageHead({ title, eyebrow, sub, crumbs, children }: {
+  title: ReactNode; eyebrow?: string; sub?: ReactNode; crumbs?: [string, string][]; children?: ReactNode;
+}) {
   return (
     <div className="page-head">
       <div>
@@ -10,8 +14,9 @@ export function PageHead({ title, crumbs, children }: { title: ReactNode; crumbs
           <div className="crumbs">
             {crumbs.map(([label, href], i) => <span key={href}>{i ? " / " : ""}<Link href={href}>{label}</Link></span>)}
           </div>
-        ) : null}
+        ) : eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}
         <h1>{title}</h1>
+        {sub ? <p className="page-sub">{sub}</p> : null}
       </div>
       {children ? <div className="actions">{children}</div> : null}
     </div>

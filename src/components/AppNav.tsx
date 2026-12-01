@@ -41,7 +41,7 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
   return (
     <aside className={`sidebar${collapsed ? " collapsed" : ""}`} aria-label="Application menu">
       <div className="sidebar-top">
-        <Link href="/" className="brand" title="MunkiVault"><Logo size={30} /><span className="nav-label">MunkiVault</span></Link>
+        <Link href="/" className="brand" title="MunkiVault"><Logo size={30} /><span className="nav-label">Munki<span className="brand-accent">Vault</span></span></Link>
         <button type="button" className="btn btn-ghost btn-icon collapse-btn" onClick={toggle}
           aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}>
           {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}

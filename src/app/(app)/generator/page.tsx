@@ -8,7 +8,7 @@ export default async function GeneratorPage() {
   await requireUser();
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
-      <PageHead title="Password generator" />
+      <PageHead eyebrow="Tools" title="Password generator" sub="Generated in your browser. Nothing here is sent to the server." />
       <section className="card card-body"><PasswordGenerator /></section>
     </div>
   );

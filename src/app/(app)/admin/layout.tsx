@@ -14,7 +14,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   ];
   return (
     <div className="stack">
-      <PageHead title="Settings" />
+      <PageHead eyebrow="Administration" title="Settings" />
       <nav className="tabs settings-tabs" aria-label="Settings sections">
         {tabs.map(([href, label, exact]) => <NavLink key={href} href={href} exact={exact}>{label}</NavLink>)}
       </nav>

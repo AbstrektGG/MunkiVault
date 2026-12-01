@@ -13,7 +13,7 @@ export default async function AccountPage() {
   const user = await requireUser();
   return (
     <div className="stack" style={{ maxWidth: 520 }}>
-      <PageHead title="Account" />
+      <PageHead eyebrow="Your account" title="Account" />
       <section className="card card-body">
         <dl className="fields">
           <div><dt>Name</dt><dd>{user.name}</dd></div>

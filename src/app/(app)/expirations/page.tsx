@@ -14,7 +14,7 @@ export default async function ExpirationsPage({ searchParams }: { searchParams: 
   const rows = await upcomingExpirations(await accessibleOrgs(user), days);
   return (
     <div className="stack">
-      <PageHead title="Expirations">
+      <PageHead eyebrow="Overview" title="Expirations" sub="Certificates, passwords, licences and warranties that are expired or due, across every organization.">
         {WINDOWS.map((w) => <Link key={w} href={`/expirations?days=${w}`} className={`btn btn-sm ${w === days ? "btn-primary" : ""}`}>{w === 365 ? "1 year" : `${w} days`}</Link>)}
       </PageHead>
       <p className="muted">Certificates, passwords and warranties that have expired or will expire within {days} days, across every organization you can access.</p>
