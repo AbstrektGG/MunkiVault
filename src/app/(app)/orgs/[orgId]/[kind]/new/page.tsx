@@ -8,7 +8,7 @@ import { EntryForm } from "@/components/EntryForm";
 export default async function NewEntry({ params, searchParams }: { params: Promise<{ orgId: string; kind: string }>; searchParams: Promise<{ asset?: string; folder?: string; linkTo?: string; name?: string; type?: string; protocol?: string }> }) {
   const { orgId, kind } = await params;
   if (!isKind(kind)) notFound();
-  await requireOrg(orgId, "editor");
+  await requireOrg(orgId, "edit");
   const { asset: preset, folder, linkTo, name, type, protocol } = await searchParams;
   if (kind === "items" && !isItemType(type)) notFound();
   const def = defFor(kind, type);

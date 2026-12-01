@@ -6,7 +6,7 @@ import { ActionForm, Submit } from "@/components/ui";
 
 export default async function OrgSettings({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;
-  const { org, user } = await requireOrg(orgId, "manager");
+  const { org, user } = await requireOrg(orgId, "manage");
   if (org.ownerId) notFound();
   return (
     <div className="stack" style={{ maxWidth: 720 }}>

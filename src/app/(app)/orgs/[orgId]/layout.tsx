@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { can, requireOrg } from "@/lib/access";
+import { has, requireOrg } from "@/lib/access";
 import { countEntries } from "@/lib/store";
 import { ENTITIES, KINDS } from "@/lib/entities";
 import { NavLink } from "@/components/ui";
@@ -7,7 +7,7 @@ import { PageHead } from "@/components/server";
 
 export default async function OrgLayout({ children, params }: { children: ReactNode; params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;
-  const { org, level } = await requireOrg(orgId);
+  const { org, perms } = await requireOrg(orgId);
   const counts = await countEntries(orgId);
   const base = `/orgs/${orgId}`;
   return (
@@ -22,7 +22,7 @@ export default async function OrgLayout({ children, params }: { children: ReactN
         <NavLink href={base} exact>Overview</NavLink>
         {KINDS.map((k) => <NavLink key={k} href={`${base}/${k}`}>{ENTITIES[k].plural}<span className="count">{counts[k]}</span></NavLink>)}
         <NavLink href={`${base}/activity`}>Activity</NavLink>
-        {can(level, "manager") && !org.ownerId ? <><NavLink href={`${base}/access`}>Access</NavLink><NavLink href={`${base}/settings`}>Settings</NavLink></> : null}
+        {has(perms, "manage") && !org.ownerId ? <><NavLink href={`${base}/access`}>Access</NavLink><NavLink href={`${base}/settings`}>Settings</NavLink></> : null}
       </nav>
       {children}
     </>

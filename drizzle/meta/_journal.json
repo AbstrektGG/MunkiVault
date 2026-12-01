@@ -50,6 +50,20 @@
       "when": 1796081473089,
       "tag": "0006_item_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796086505136,
+      "tag": "0007_access_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796086514774,
+      "tag": "0008_drop_org_access",
+      "breakpoints": true
     }
   ]
 }

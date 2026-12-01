@@ -6,7 +6,7 @@ import { copyPlain, copySecret, viewSecret, type Target } from "./commands";
 
 // Quick actions in an item's header; the same commands as the tree's right-click menu.
 export function EntryActions({ target, info }: { target: Target; info: EntryInfo }) {
-  const noReveal = info.canReveal ? undefined : "Editor access is required to reveal secrets";
+  const noReveal = info.canReveal ? undefined : "Your role does not include using secrets here";
   if (target.kind === "items") {
     return (
       <div className="quick-actions">

@@ -4,7 +4,7 @@ import { FolderForm } from "@/components/FolderForm";
 
 export default async function NewFolder({ params, searchParams }: { params: Promise<{ orgId: string }>; searchParams: Promise<{ parent?: string }> }) {
   const { orgId } = await params;
-  await requireOrg(orgId, "editor");
+  await requireOrg(orgId, "edit");
   const all = await listFolders(orgId);
   const parent = (await searchParams).parent;
   const parentId = all.some((f) => f.id === parent) ? parent! : null;

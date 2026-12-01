@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RotateCcw } from "lucide-react";
 import { restoreAction } from "@/app/actions";
-import { can, requireOrg } from "@/lib/access";
+import { has, requireOrg } from "@/lib/access";
 import { diffLines, type DiffLine } from "@/lib/diff";
 import { ENTITIES, defFor, isKind, optionLabel, type FieldDef } from "@/lib/entities";
 import { fmtDateTime } from "@/lib/format";
@@ -29,7 +29,7 @@ function fold(lines: DiffLine[]): (DiffLine | { op: "gap"; text: string })[] {
 export default async function HistoryPage({ params }: { params: Promise<{ orgId: string; kind: string; id: string }> }) {
   const { orgId, kind, id } = await params;
   if (!isKind(kind)) notFound();
-  const { level } = await requireOrg(orgId);
+  const { perms } = await requireOrg(orgId);
   const entry = await getEntry(kind, orgId, id);
   if (!entry) notFound();
   const def = defFor(kind, entry.type);
@@ -87,7 +87,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ orgId:
                   {rev.version === entry.version ? <span className="badge badge-accent">Current</span> : null}
                   <span className="muted small">{fmtDateTime(rev.createdAt)} by {rev.userName ?? "a removed user"}</span>
                 </div>
-                {rev.version !== entry.version && can(level, "editor") ? (
+                {rev.version !== entry.version && has(perms, "edit") ? (
                   <ConfirmButton className="btn btn-sm" action={restoreAction.bind(null, kind, orgId, id, rev.version)}
                     question={`Restore version ${rev.version}? The current values are kept in history.`}>
                     <RotateCcw size={13} />Restore this version

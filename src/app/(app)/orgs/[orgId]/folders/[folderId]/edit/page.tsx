@@ -5,7 +5,7 @@ import { FolderForm } from "@/components/FolderForm";
 
 export default async function EditFolder({ params }: { params: Promise<{ orgId: string; folderId: string }> }) {
   const { orgId, folderId } = await params;
-  await requireOrg(orgId, "editor");
+  await requireOrg(orgId, "edit");
   const all = await listFolders(orgId);
   const folder = all.find((f) => f.id === folderId);
   if (!folder) notFound();

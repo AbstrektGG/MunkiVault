@@ -35,11 +35,42 @@ export const organizations = pgTable("organizations", {
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [uniqueIndex("organizations_owner_idx").on(t.ownerId)]);
 
-export const orgAccess = pgTable("org_access", {
+// Access is granted per organization, to a user or to a group, as a role. A role is a set of
+// permissions (see PERMISSIONS in src/lib/permissions.ts).
+export const roles = pgTable("roles", {
+  id: id(),
+  name: text("name").notNull().unique(),
+  description: text("description"),
+  permissions: text("permissions").array().notNull(),
+  builtIn: boolean("built_in").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const groups = pgTable("groups", {
+  id: id(),
+  name: text("name").notNull().unique(),
+  description: text("description"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const groupMembers = pgTable("group_members", {
+  groupId: uuid("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
   userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index("group_members_user_idx").on(t.userId)]);
+
+export const grants = pgTable("grants", {
+  id: id(),
   orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  level: text("level").notNull(), // viewer | editor | manager
-}, (t) => [primaryKey({ columns: [t.userId, t.orgId] })]);
+  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  groupId: uuid("group_id").references(() => groups.id, { onDelete: "cascade" }),
+  roleId: uuid("role_id").notNull().references(() => roles.id, { onDelete: "restrict" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("grants_org_user_idx").on(t.orgId, t.userId),
+  uniqueIndex("grants_org_group_idx").on(t.orgId, t.groupId),
+  index("grants_user_idx").on(t.userId),
+  index("grants_group_idx").on(t.groupId),
+]);
 
 // Folders nest inside an organization; entries of any type can live in a folder or at the root.
 export const folders = pgTable("folders", {

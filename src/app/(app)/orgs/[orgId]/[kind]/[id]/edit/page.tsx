@@ -9,7 +9,7 @@ import { EntryForm } from "@/components/EntryForm";
 export default async function EditEntry({ params }: { params: Promise<{ orgId: string; kind: string; id: string }> }) {
   const { orgId, kind, id } = await params;
   if (!isKind(kind)) notFound();
-  await requireOrg(orgId, "editor");
+  await requireOrg(orgId, "edit");
   const entry = await getEntry(kind, orgId, id);
   if (!entry) notFound();
   const def = defFor(kind, entry.type);

@@ -236,6 +236,15 @@ span.tree-toggle { cursor: default; }
 .secret output.multiline, .secret-view.multiline { white-space: pre-wrap; display: block; max-height: 320px; overflow: auto; font-size: 12.5px; width: 100%; }
 .secret-view.multiline { text-align: left; }
 
+/* Permissions */
+.perm-table th { white-space: normal; min-width: 76px; }
+.perm-cell { text-align: center; }
+.perm-cell .yes { color: var(--mv-success); }
+.perm-cell .no { color: var(--mv-border-strong); }
+.perm-check { align-items: flex-start; }
+.perm-check > span { display: flex; flex-direction: column; }
+.member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; }
+
 /* "New" dropdown */
 .menu { position: relative; }
 .menu > summary { list-style: none; }

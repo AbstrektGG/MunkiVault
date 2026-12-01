@@ -2,37 +2,68 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { and, eq, asc, gt, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, orgAccess, organizations } from "@/db/schema";
+import { auditLog, grants, groupMembers, organizations, roles } from "@/db/schema";
 import { clientIp, requireUser, type User } from "./auth";
-import { LEVELS, type Level } from "./entities";
+import { ALL_PERMS, isPerm, type Perm } from "./permissions";
 
 export type Org = typeof organizations.$inferSelect;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
 
-export const can = (level: Level, min: Level) => LEVELS.indexOf(level) >= LEVELS.indexOf(min);
+export { has } from "./permissions";
 
-// A personal vault belongs to one user only; nobody else, administrators included, can open it.
-export async function levelFor(user: User, org: Pick<Org, "id" | "ownerId">): Promise<Level | null> {
-  if (org.ownerId) return org.ownerId === user.id ? "manager" : null;
-  if (user.role === "admin") return "manager";
-  const [row] = await db.select().from(orgAccess)
-    .where(and(eq(orgAccess.userId, user.id), eq(orgAccess.orgId, org.id))).limit(1);
-  return (row?.level as Level | undefined) ?? null;
+// The groups a user belongs to.
+async function groupIdsOf(userId: string): Promise<string[]> {
+  return (await db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, userId))).map((r) => r.id);
 }
 
+// Effective permissions in each of the given organizations: the union of the user's own grant and
+// their groups' grants. Administrators have every permission everywhere except other people's
+// personal vaults, which only their owner can open.
+export async function permsForOrgs(user: User, orgs: Pick<Org, "id" | "ownerId">[]): Promise<Record<string, Perm[]>> {
+  const out: Record<string, Perm[]> = {};
+  const shared = orgs.filter((o) => !o.ownerId);
+  for (const o of orgs) if (o.ownerId === user.id) out[o.id] = [...ALL_PERMS];
+  if (user.role === "admin") { for (const o of shared) out[o.id] = [...ALL_PERMS]; return out; }
+  if (!shared.length) return out;
+  const groupIds = await groupIdsOf(user.id);
+  const who = groupIds.length ? or(eq(grants.userId, user.id), inArray(grants.groupId, groupIds)) : eq(grants.userId, user.id);
+  const rows = await db.select({ orgId: grants.orgId, permissions: roles.permissions }).from(grants)
+    .innerJoin(roles, eq(roles.id, grants.roleId))
+    .where(and(who, inArray(grants.orgId, shared.map((o) => o.id))));
+  for (const r of rows) {
+    const set = new Set([...(out[r.orgId] ?? []), ...r.permissions.filter(isPerm)]);
+    out[r.orgId] = ALL_PERMS.filter((p) => set.has(p));
+  }
+  // A role without "view" grants nothing.
+  for (const id of Object.keys(out)) if (!out[id].includes("view")) delete out[id];
+  return out;
+}
+
+export async function permsFor(user: User, org: Pick<Org, "id" | "ownerId">): Promise<Perm[]> {
+  return (await permsForOrgs(user, [org]))[org.id] ?? [];
+}
+
+const DENIED: Record<Perm, string> = {
+  view: "You do not have access to this organization.",
+  reveal: "You do not have permission to use secrets in this organization.",
+  edit: "You do not have permission to create or edit entries in this organization.",
+  delete: "You do not have permission to delete in this organization.",
+  manage: "You do not have permission to manage access to this organization.",
+};
+
 // Every organization-scoped page and action goes through this. Responds 404 when the caller has no
-// access so that organization ids cannot be probed.
-export async function requireOrg(orgId: string, min: Level = "viewer") {
+// access at all, so that organization ids cannot be probed.
+export async function requireOrg(orgId: string, need: Perm = "view") {
   const user = await requireUser();
   if (!isUuid(orgId)) notFound();
   const [org] = await db.select().from(organizations).where(eq(organizations.id, orgId)).limit(1);
   if (!org) notFound();
-  const level = await levelFor(user, org);
-  if (!level) notFound();
-  if (!can(level, min)) throw new Error("You do not have permission to do that in this organization.");
-  return { user, org, level };
+  const perms = await permsFor(user, org);
+  if (!perms.length) notFound();
+  if (!perms.includes(need)) throw new Error(DENIED[need]);
+  return { user, org, perms };
 }
 
 export async function accessibleOrgs(user: User): Promise<Org[]> {
@@ -40,9 +71,14 @@ export async function accessibleOrgs(user: User): Promise<Org[]> {
   if (user.role === "admin") {
     return db.select().from(organizations).where(or(isNull(organizations.ownerId), own)).orderBy(asc(organizations.name));
   }
-  const rows = await db.select({ id: orgAccess.orgId }).from(orgAccess).where(eq(orgAccess.userId, user.id));
-  const granted = rows.length ? and(isNull(organizations.ownerId), inArray(organizations.id, rows.map((r) => r.id))) : undefined;
-  return db.select().from(organizations).where(granted ? or(granted, own) : own).orderBy(asc(organizations.name));
+  const groupIds = await groupIdsOf(user.id);
+  const who = groupIds.length ? or(eq(grants.userId, user.id), inArray(grants.groupId, groupIds)) : eq(grants.userId, user.id);
+  const rows = await db.selectDistinct({ id: grants.orgId }).from(grants).where(who);
+  const candidates = rows.length
+    ? await db.select().from(organizations).where(or(and(isNull(organizations.ownerId), inArray(organizations.id, rows.map((r) => r.id))), own)).orderBy(asc(organizations.name))
+    : await db.select().from(organizations).where(own);
+  const perms = await permsForOrgs(user, candidates);
+  return candidates.filter((o) => perms[o.id]);
 }
 
 export const isPersonal = (org: Pick<Org, "ownerId">) => Boolean(org.ownerId);
@@ -68,15 +104,4 @@ export async function audit(user: Pick<User, "id" | "email"> | null, action: str
     detail: opts.detail?.slice(0, 500),
     ip: await clientIp(),
   });
-}
-
-export async function levelsFor(user: User, orgs: Org[]): Promise<Record<string, Level>> {
-  const grants = user.role === "admin" ? [] : await db.select().from(orgAccess).where(eq(orgAccess.userId, user.id));
-  const granted = new Map(grants.map((g) => [g.orgId, g.level as Level]));
-  const out: Record<string, Level> = {};
-  for (const o of orgs) {
-    const level = o.ownerId ? (o.ownerId === user.id ? "manager" : null) : user.role === "admin" ? "manager" : granted.get(o.id) ?? null;
-    if (level) out[o.id] = level;
-  }
-  return out;
 }

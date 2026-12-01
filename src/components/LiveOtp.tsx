@@ -54,7 +54,7 @@ export function LiveOtp({ target, canReveal, autoStart = false, large = false }:
     return () => clearTimeout(timer);
   }, [state, left, fetchCode]);
 
-  if (!canReveal) return <span className="muted">Editor access is required to generate codes.</span>;
+  if (!canReveal) return <span className="muted">Your role does not include using secrets here.</span>;
   if (!state?.value) {
     return (
       <div className="row">

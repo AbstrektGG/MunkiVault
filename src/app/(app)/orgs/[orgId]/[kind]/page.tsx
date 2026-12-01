@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
-import { can, requireOrg } from "@/lib/access";
+import { has, requireOrg } from "@/lib/access";
 import { ENTITIES, ITEM_TYPES, isKind, optionLabel, lowerLabel } from "@/lib/entities";
 import { AddEntryButton } from "@/components/AddEntryButton";
 import { EntryIcon } from "@/components/icons";
@@ -14,7 +14,7 @@ const EXPIRY_FIELDS = ["notAfter", "expiresAt", "warrantyExpires"];
 export default async function EntryList({ params }: { params: Promise<{ orgId: string; kind: string }> }) {
   const { orgId, kind } = await params;
   if (!isKind(kind)) notFound();
-  const { level } = await requireOrg(orgId);
+  const { perms } = await requireOrg(orgId);
   const def = ENTITIES[kind];
   const [rows, folders] = await Promise.all([listEntries(kind, orgId), listFolders(orgId)]);
   const folderLabel = (id: unknown) => pathTo(folders, (id as string | null) ?? null).map((f) => f.name).join(" / ");
@@ -23,7 +23,7 @@ export default async function EntryList({ params }: { params: Promise<{ orgId: s
     <section className="card">
       <div className="card-head">
         <h2>{def.plural}</h2>
-        {!can(level, "editor") ? null : kind === "items" ? <AddEntryButton orgId={orgId} folderId={null} />
+        {!has(perms, "edit") ? null : kind === "items" ? <AddEntryButton orgId={orgId} folderId={null} />
           : <Link href={`/orgs/${orgId}/${kind}/new`} className="btn btn-primary btn-sm"><Plus size={14} />New {lowerLabel(def.singular)}</Link>}
       </div>
       {rows.length ? (
@@ -51,7 +51,7 @@ export default async function EntryList({ params }: { params: Promise<{ orgId: s
         </table></div>
       ) : (
         <Empty title={`No ${def.plural.toLowerCase()} yet`}>
-          {can(level, "editor") && kind !== "items" ? <Link href={`/orgs/${orgId}/${kind}/new`}>Add the first one</Link> : null}
+          {has(perms, "edit") && kind !== "items" ? <Link href={`/orgs/${orgId}/${kind}/new`}>Add the first one</Link> : null}
           {kind === "items" ? <p>API keys, SSH keys, licenses, domains, Wi-Fi, contacts, VPNs and more. Use Add entry to create one.</p> : null}
         </Empty>
       )}

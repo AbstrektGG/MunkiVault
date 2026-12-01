@@ -32,7 +32,7 @@ export default async function Dashboard() {
   return (
     <div className="stack">
       <PageHead title={`Welcome, ${user.name.split(" ")[0]}`} />
-      {!orgs.length ? (
+      {!orgs.some((o) => !o.ownerId) ? (
         <div className="card"><Empty title="No organizations yet">
           {user.role === "admin"
             ? <p>Create an organization for a customer or for your own infrastructure. <Link href="/orgs/new">Create one</Link></p>

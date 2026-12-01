@@ -4,14 +4,14 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { folders, orgAccess, organizations, users } from "@/db/schema";
+import { folders, organizations, users } from "@/db/schema";
 import {
   clearLoginFailures, clientIp, createSession, destroySession, destroyUserSessions, hasAnyUser, loginBlocked,
   passwordProblem, recordLoginFailure, requireAdmin, requireUser,
 } from "@/lib/auth";
-import { audit, isUuid, requireOrg } from "@/lib/access";
+import { audit, has, isUuid, requireOrg } from "@/lib/access";
 import { decryptSecret, hashPassword, otpCode, verifyPassword, type OtpAlgorithm } from "@/lib/crypto";
-import { ENTITIES, LEVELS, isKind, type Kind, type Level } from "@/lib/entities";
+import { ENTITIES, isKind, type Kind } from "@/lib/entities";
 import { createEntry, deleteEntry, getEntry, parseForm, restoreRevision, updateEntry } from "@/lib/store";
 import { fetchCertificate, type FetchedCert } from "@/lib/certs";
 import { deleteFolder, descendantIds, getFolder, listFolders, loadTree, moveEntry, resolveFolder, type OrgTree } from "@/lib/folders";
@@ -104,7 +104,7 @@ export async function saveOrgAction(orgId: string | null, _prev: FormState, form
   if (!name || name.length > 200) return { error: "Enter a name (up to 200 characters)." };
   let id = orgId;
   if (orgId) {
-    const { user, org } = await requireOrg(orgId, "manager");
+    const { user, org } = await requireOrg(orgId, "manage");
     if (org.ownerId) return { error: "Personal vaults cannot be renamed." };
     await db.update(organizations).set({ name, kind, description, updatedAt: new Date() }).where(eq(organizations.id, orgId));
     await audit(user, "org.updated", { orgId, detail: name });
@@ -121,33 +121,13 @@ export async function saveOrgAction(orgId: string | null, _prev: FormState, form
 
 export async function deleteOrgAction(orgId: string, _prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireAdmin();
-  const { org } = await requireOrg(orgId, "manager");
+  const { org } = await requireOrg(orgId, "manage");
   if (org.ownerId) return { error: "Personal vaults cannot be deleted." };
   if (str(form, "confirm") !== org.name) return { error: "Type the organization name exactly to confirm." };
   await db.delete(organizations).where(eq(organizations.id, orgId));
   await audit(user, "org.deleted", { detail: org.name });
   revalidatePath("/", "layout");
   redirect("/orgs");
-}
-
-export async function setAccessAction(orgId: string, _prev: FormState, form: FormData): Promise<FormState> {
-  const { user, org } = await requireOrg(orgId, "manager");
-  if (org.ownerId) return { error: "Personal vaults cannot be shared." };
-  const userId = str(form, "userId");
-  const level = str(form, "level");
-  if (!isUuid(userId)) return { error: "Choose a user." };
-  const [target] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
-  if (!target) return { error: "That user no longer exists." };
-  if (level === "none") {
-    await db.delete(orgAccess).where(and(eq(orgAccess.orgId, orgId), eq(orgAccess.userId, userId)));
-  } else {
-    if (!(LEVELS as readonly string[]).includes(level)) return { error: "Unknown access level." };
-    await db.insert(orgAccess).values({ orgId, userId, level })
-      .onConflictDoUpdate({ target: [orgAccess.userId, orgAccess.orgId], set: { level } });
-  }
-  await audit(user, "access.changed", { orgId, detail: `${target.email}: ${level}` });
-  revalidatePath("/", "layout");
-  return { ok: `Access updated for ${target.name}.` };
 }
 
 // ---------- Vault entries ----------
@@ -157,7 +137,7 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
   let target: string;
   let dest: string | null = null;
   try {
-    const { user } = await requireOrg(orgId, "editor");
+    const { user } = await requireOrg(orgId, "edit");
     if (id) {
       const existing = await getEntry(kind, orgId, id);
       if (!existing) return { error: "This entry no longer exists." };
@@ -220,7 +200,7 @@ function isRedirect(err: unknown) {
 
 export async function deleteEntryAction(kindRaw: string, orgId: string, id: string) {
   const kind = kindOrThrow(kindRaw);
-  const { user } = await requireOrg(orgId, "manager");
+  const { user } = await requireOrg(orgId, "delete");
   const existing = await getEntry(kind, orgId, id);
   if (existing) {
     await deleteEntry(kind, existing, user.id);
@@ -232,7 +212,7 @@ export async function deleteEntryAction(kindRaw: string, orgId: string, id: stri
 
 export async function restoreAction(kindRaw: string, orgId: string, id: string, version: number) {
   const kind = kindOrThrow(kindRaw);
-  const { user } = await requireOrg(orgId, "editor");
+  const { user } = await requireOrg(orgId, "edit");
   const existing = await getEntry(kind, orgId, id);
   if (!existing) redirect(`/orgs/${orgId}/${kind}`);
   if (await restoreRevision(kind, existing, version, user.id)) {
@@ -254,13 +234,14 @@ export type EntryInfo = {
 export async function entryInfoAction(orgId: string, kindRaw: string, id: string): Promise<EntryInfo | { error: string }> {
   try {
     const kind = kindOrThrow(kindRaw);
-    const { user, level } = await requireOrg(orgId);
+    const { user, perms } = await requireOrg(orgId);
+    const canReveal = has(perms, "reveal");
     const entry = await getEntry(kind, orgId, id);
     if (!entry) return { error: "This item no longer exists." };
     if (kind === "items") {
       const fields = defFor(kind, entry.type).fields;
       return {
-        source: "direct", hasPassword: false, hasTotp: false, canReveal: level === "editor" || level === "manager",
+        source: "direct", hasPassword: false, hasTotp: false, canReveal,
         username: (entry.username as string | null) ?? undefined,
         secrets: fields.filter((f) => f.kind === "secret" && entry[f.name]).map((f) => ({ name: f.name, label: f.label, multiline: f.multiline })),
         copies: fields.filter((f) => f.copy && f.name !== "username" && entry[f.name]).map((f) => ({ label: f.label, value: String(entry[f.name]) })),
@@ -271,7 +252,7 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
       source: r.source, problem: r.problem, credentialName: r.credential?.name,
       username: r.credential?.username ?? undefined, hasPassword: Boolean(r.credential?.password), hasTotp: Boolean(r.credential?.totp),
       // A personal vault credential is the user's own; shared credentials need editor access to reveal.
-      canReveal: r.source === "user" || level === "editor" || level === "manager",
+      canReveal: r.source === "user" || canReveal,
     };
     if (kind === "assets") {
       const host = String(entry.hostname || entry.ipAddress || "");
@@ -294,13 +275,13 @@ export type RevealResult = { value?: string; next?: string; remaining?: number; 
 export async function revealForEntryAction(orgId: string, kindRaw: string, id: string, field: string, purpose: "view" | "copy" = "view"): Promise<RevealResult> {
   try {
     const kind = kindOrThrow(kindRaw);
-    const { user, level } = await requireOrg(orgId);
+    const { user, perms } = await requireOrg(orgId);
     const entry = await getEntry(kind, orgId, id);
     if (!entry) return { error: "This item no longer exists." };
     if (kind === "items") {
       const f = isItemType(entry.type) ? defFor(kind, entry.type).fields.find((x) => x.name === field && x.kind === "secret") : undefined;
       if (!f) return { error: "That field is not a secret of this entry." };
-      if (level !== "editor" && level !== "manager") return { error: "You do not have permission to reveal secrets in this organization." };
+      if (!has(perms, "reveal")) return { error: "You do not have permission to use secrets in this organization." };
       if (!entry[field]) return { error: `No ${f.label.toLowerCase()} is stored.` };
       await audit(user, `items.${purpose === "copy" ? "copied" : "revealed"}`, { orgId, entityType: kind, entityId: id, detail: `${entry.name}: ${f.label}` });
       return { value: decryptSecret(String(entry[field])) };
@@ -308,8 +289,9 @@ export async function revealForEntryAction(orgId: string, kindRaw: string, id: s
     if (field !== "password" && field !== "totp") return { error: "Unknown field." };
     const r = await resolveCredential(user, kind, entry);
     if (!r.credential) return { error: r.problem ?? "No credential is available." };
-    if (r.source !== "user" && level !== "editor" && level !== "manager") {
-      return { error: "You do not have permission to reveal secrets in this organization." };
+    // Personal vault credentials are the user's own; shared secrets need the "Use secrets" permission.
+    if (r.source !== "user" && !has(perms, "reveal")) {
+      return { error: "You do not have permission to use secrets in this organization." };
     }
     const stored = field === "password" ? r.credential.password : r.credential.totp;
     if (!stored) return { error: field === "password" ? "No password is stored." : "No one-time code is set up." };
@@ -340,7 +322,7 @@ export async function revealSecretAction(orgId: string, id: string, field: strin
 
 export async function fetchCertAction(orgId: string, host: string, port: number): Promise<{ cert?: FetchedCert; error?: string }> {
   try {
-    await requireOrg(orgId, "editor");
+    await requireOrg(orgId, "edit");
     return { cert: await fetchCertificate(host.trim(), port || 443) };
   } catch (err) {
     if (isRedirect(err)) throw err;
@@ -350,7 +332,7 @@ export async function fetchCertAction(orgId: string, host: string, port: number)
 
 export async function recheckCertAction(orgId: string, id: string, _prev: FormState): Promise<FormState> {
   try {
-    const { user } = await requireOrg(orgId, "editor");
+    const { user } = await requireOrg(orgId, "edit");
     const existing = await getEntry("certificates", orgId, id);
     if (!existing) return { error: "This certificate no longer exists." };
     if (!existing.host) return { error: "Add a host to this certificate first." };
@@ -430,7 +412,7 @@ export async function loadTreeAction(orgId: string): Promise<OrgTree | null> {
 export async function saveFolderAction(orgId: string, folderId: string | null, _prev: FormState, form: FormData): Promise<FormState> {
   let target: string;
   try {
-    const { user } = await requireOrg(orgId, "editor");
+    const { user } = await requireOrg(orgId, "edit");
     const name = str(form, "name");
     const icon = str(form, "icon") || "folder";
     if (!name || name.length > 120) return { error: "Enter a folder name (up to 120 characters)." };
@@ -458,7 +440,7 @@ export async function saveFolderAction(orgId: string, folderId: string | null, _
 }
 
 export async function deleteFolderAction(orgId: string, folderId: string) {
-  const { user } = await requireOrg(orgId, "manager");
+  const { user } = await requireOrg(orgId, "delete");
   const folder = await getFolder(orgId, folderId);
   if (!folder) redirect(`/orgs/${orgId}`);
   await deleteFolder(folder);

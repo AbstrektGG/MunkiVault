@@ -1,6 +1,7 @@
-import { asc } from "drizzle-orm";
+import Link from "next/link";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { groupMembers, groups, users } from "@/db/schema";
 import { createUserAction, updateUserAction } from "@/app/actions";
 import { requireAdmin } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
@@ -12,6 +13,8 @@ export const metadata = { title: "Users" };
 export default async function UsersPage() {
   const admin = await requireAdmin();
   const all = await db.select().from(users).orderBy(asc(users.name));
+  const memberships = await db.select({ userId: groupMembers.userId, name: groups.name, id: groups.id }).from(groupMembers)
+    .innerJoin(groups, eq(groups.id, groupMembers.groupId)).orderBy(asc(groups.name));
   return (
     <div className="stack">
       <PageHead title="Users" />
@@ -21,7 +24,8 @@ export default async function UsersPage() {
           <tbody>
             {all.map((u) => (
               <tr key={u.id}>
-                <td className="primary">{u.name}{u.id === admin.id ? <span className="muted small"> (you)</span> : null}<div className="muted small">{u.email}</div></td>
+                <td className="primary">{u.name}{u.id === admin.id ? <span className="muted small"> (you)</span> : null}<div className="muted small">{u.email}</div>
+                  <div className="row" style={{ gap: 4, marginTop: 4 }}>{memberships.filter((m) => m.userId === u.id).map((m) => <Link key={m.id} href={`/admin/groups/${m.id}`} className="badge">{m.name}</Link>)}</div></td>
                 <td>{[u.passwordHash ? "Password" : null, u.ssoSubject ? "SSO" : null].filter(Boolean).join(" + ") || "SSO (not yet linked)"}</td>
                 <td className="muted small nowrap">{fmtDateTime(u.lastLoginAt) || "Never"}</td>
                 <td>
@@ -56,7 +60,7 @@ export default async function UsersPage() {
             <div>
               <label htmlFor="role">Role</label>
               <select id="role" name="role" defaultValue="member"><option value="member">Member</option><option value="admin">Administrator</option></select>
-              <div className="help">Members only see organizations they are granted.</div>
+              <div className="help">Members only see organizations granted to them or their groups.</div>
             </div>
           </div>
           <div className="form-foot"><Submit>Add user</Submit></div>

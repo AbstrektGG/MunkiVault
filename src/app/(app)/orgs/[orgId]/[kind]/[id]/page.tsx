@@ -5,7 +5,7 @@ import { ExternalLink, History, Link2, Pencil, Plus, Trash2 } from "lucide-react
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { deleteEntryAction, entryInfoAction } from "@/app/actions";
-import { can, requireOrg } from "@/lib/access";
+import { has, requireOrg } from "@/lib/access";
 import { ENTITIES, defFor, isKind, optionLabel, type FieldDef } from "@/lib/entities";
 import { fmtDateTime } from "@/lib/format";
 import { getEntry, linkedEntries } from "@/lib/store";
@@ -27,12 +27,13 @@ const isHttpUrl = (v: string) => /^https?:\/\/\S+$/i.test(v);
 export default async function EntryDetail({ params }: { params: Promise<{ orgId: string; kind: string; id: string }> }) {
   const { orgId, kind, id } = await params;
   if (!isKind(kind)) notFound();
-  const { level } = await requireOrg(orgId);
+  const { perms } = await requireOrg(orgId);
   const entry = await getEntry(kind, orgId, id);
   if (!entry) notFound();
   const def = defFor(kind, entry.type);
   const base = `/orgs/${orgId}/${kind}/${id}`;
-  const canEdit = can(level, "editor");
+  const canEdit = has(perms, "edit");
+  const canReveal = has(perms, "reveal");
 
   const [editor] = entry.updatedBy ? await db.select({ name: users.name }).from(users).where(eq(users.id, entry.updatedBy)).limit(1) : [];
   const folderPath = pathTo(await listFolders(orgId), (entry.folderId as string | null) ?? null);
@@ -46,8 +47,8 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
 
   function value(f: FieldDef) {
     const v = entry![f.name] as string | number | null;
-    if (f.kind === "secret" && f.name === "totp") return v ? <LiveOtp target={{ orgId, kind, id, name: entry!.name }} canReveal={canEdit} large={kind === "otp"} /> : null;
-    if (f.kind === "secret") return v ? <SecretReveal orgId={orgId} id={id} kind={kind} field={f.name} canReveal={canEdit} multiline={f.multiline} /> : null;
+    if (f.kind === "secret" && f.name === "totp") return v ? <LiveOtp target={{ orgId, kind, id, name: entry!.name }} canReveal={canReveal} large={kind === "otp"} /> : null;
+    if (f.kind === "secret") return v ? <SecretReveal orgId={orgId} id={id} kind={kind} field={f.name} canReveal={canReveal} multiline={f.multiline} /> : null;
     if (v === null || v === "") return null;
     if (f.kind === "markdown") return <Markdown source={String(v)} />;
     if (f.kind === "code") return <div className="code-block"><pre>{String(v)}</pre><CopyButton value={String(v)} /></div>;
@@ -74,7 +75,7 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
         <div className="actions">
           {canEdit ? <Link href={`${base}/edit`} className="btn"><Pencil size={14} />Edit</Link> : null}
           <Link href={`${base}/history`} className="btn"><History size={14} />History</Link>
-          {can(level, "manager") ? (
+          {has(perms, "delete") ? (
             <ConfirmButton action={deleteEntryAction.bind(null, kind, orgId, id)} question={`Delete "${entry.name}"? This cannot be undone from the app.`}>
               <Trash2 size={14} />Delete
             </ConfirmButton>
@@ -127,7 +128,7 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
                   <td className="primary"><Link href={`/orgs/${orgId}/credentials/${c.id}`} className="with-icon"><EntryIcon icon="credential" />{c.name}</Link></td>
                   <td>{i === 0 ? <span className="badge badge-accent">Default</span> : null}</td>
                   <td className="mono">{c.username ?? ""}</td>
-                  <td>{c.password ? <SecretReveal orgId={orgId} id={c.id} field="password" canReveal={canEdit} /> : null}</td>
+                  <td>{c.password ? <SecretReveal orgId={orgId} id={c.id} field="password" canReveal={canReveal} /> : null}</td>
                 </tr>
               ))}
             </tbody></table>

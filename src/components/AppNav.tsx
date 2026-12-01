@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   Building2, CalendarClock, KeyRound, LayoutDashboard, LockKeyhole, LogOut, PanelLeftClose, PanelLeftOpen, ScrollText,
-  Settings, Timer, UserCog, Users,
+  Settings, ShieldCheck, Timer, UserCog, Users, UsersRound,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { Logo } from "./Logo";
@@ -48,6 +48,8 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
         <nav className="nav" aria-label="Administration">
           <div className="nav-title nav-label">Administration</div>
           <Item href="/admin/users" icon={<Users size={16} />} label="Users" collapsed={collapsed} />
+          <Item href="/admin/groups" icon={<UsersRound size={16} />} label="Groups" collapsed={collapsed} />
+          <Item href="/admin/roles" icon={<ShieldCheck size={16} />} label="Roles" collapsed={collapsed} />
           <Item href="/admin/audit" icon={<ScrollText size={16} />} label="Audit log" collapsed={collapsed} />
           <Item href="/admin/settings" icon={<Settings size={16} />} label="Settings" collapsed={collapsed} />
         </nav>

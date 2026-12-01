@@ -146,13 +146,6 @@ export function optionLabel(field: FieldDef, value: unknown): string {
   return field.options?.find(([v]) => v === String(value))?.[1] ?? String(value ?? "");
 }
 
-export const LEVELS = ["viewer", "editor", "manager"] as const;
-export type Level = (typeof LEVELS)[number];
-export const LEVEL_HELP: Record<Level, string> = {
-  viewer: "Read systems, certificates and documents. Cannot reveal secrets.",
-  editor: "Reveal secrets, create and edit entries, restore versions.",
-  manager: "Everything an editor can do, plus delete entries and manage access.",
-};
 
 // Folder icons, in the order offered when creating a folder.
 export const FOLDER_ICONS = [

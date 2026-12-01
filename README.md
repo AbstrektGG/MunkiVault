@@ -27,7 +27,8 @@ single sign-on.
 | Documents | Markdown editor with toolbar, split preview and sanitised rendering |
 | Password generator | Runs in the browser, available standalone and on every credential form |
 | Version history | Every save is a version. Field level changes, line diffs for Markdown, one click restore |
-| Access control | Administrators see everything. Members get viewer, editor or manager access per organization |
+| Access control | Per organization, grant a role to a person or to a group. Roles are sets of permissions: View entries, Use secrets (view and copy passwords, keys and one-time codes), Create and edit, Delete, Manage access. Built-in roles: Viewer, Viewer + secrets, Editor, Manager; administrators can add custom roles such as "Edit without secrets". Someone in several groups gets everything those grants allow together, and each organization's Access tab shows exactly who can do what and through which grant |
+| Groups | Administrators create groups (for example Helpdesk, Network team) and add people; changing someone's groups changes their access everywhere at once |
 | Single sign-on | OpenID Connect (Microsoft Entra ID, Google Workspace, Okta, Keycloak, Authentik) alongside local accounts |
 | Audit log | Sign-ins, reveals, changes, access changes and RDP downloads, with actor and IP |
 | Search | Across systems, credentials, certificates and documents you can access. Secrets are never searched |
@@ -138,9 +139,11 @@ Keep one local administrator as a break-glass account.
   server call that requires editor access.
 - **Passwords**: scrypt (N=32768, r=8, p=3). Sign-in is throttled per email and address.
 - **Sessions**: random 256 bit tokens, stored hashed, `HttpOnly` and `SameSite=Lax` cookies.
-- **Authorization**: every organization page and action checks the caller's level on the server.
-  Organizations a user cannot access respond with 404. Viewers can see items but not reveal shared
-  secrets; they can use their own personal vault credential on devices set up for it.
+- **Authorization**: every organization page and action checks the caller's permissions on the
+  server. Organizations a user cannot access respond with 404. Without "Use secrets" a person can see
+  entries but not reveal or copy any secret; they can still use their own personal vault credential on
+  devices set up for it. Managers who are not administrators can only grant roles within their own
+  permissions and cannot change their own access, so "Manage access" cannot be used to gain more.
 - **Personal vaults**: only the owner can open their vault. Administrators cannot open, search or
   reveal another user's vault. Administrators can still see in the audit log that someone used
   their personal credential on a device (never the secret itself).

@@ -21,7 +21,7 @@ export function SecretReveal({ orgId, id, field, canReveal, kind = "credentials"
     return () => clearTimeout(timer);
   }, [value, left]);
 
-  if (!canReveal) return <span className="muted">Hidden. Editor access is required to reveal secrets.</span>;
+  if (!canReveal) return <span className="muted">Hidden. Your role does not include using secrets here.</span>;
 
   async function reveal() {
     setBusy(true); setError(null);

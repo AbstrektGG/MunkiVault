@@ -13,7 +13,7 @@ import { CATALOG, DEFAULT_FAVOURITES } from "@/lib/entities";
 import { catalogHref, copyPlain, copySecret, openAddEntry, readFavourites, viewSecret, type Target } from "./commands";
 import { EntryIcon, FolderIcon, OrgIcon } from "./icons";
 
-type Vault = { id: string; name: string; kind: string; level: "viewer" | "editor" | "manager" };
+type Vault = { id: string; name: string; kind: string; perms: string[] };
 type TreeNode =
   | { type: "root" }
   | { type: "folder"; id: string; name: string }
@@ -64,7 +64,7 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
   // The tree shows one vault: the one in the address bar, else the last one picked, else your personal vault.
   const orgId = routeOrg ?? (chosen && vaults.some((v) => v.id === chosen) ? chosen : personalId);
   const vault = vaults.find((v) => v.id === orgId)!;
-  const canEdit = vault.level !== "viewer";
+  const canEdit = vault.perms.includes("edit");
 
   useEffect(() => { if (routeOrg) { setChosen(routeOrg); save(ORG_KEY, routeOrg); } }, [routeOrg]);
 
@@ -201,7 +201,7 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
     const target: Target = { orgId, kind: n.kind, id: n.id, name: n.name };
     const info = m.info && m.info !== "loading" && !("error" in m.info) ? m.info : null;
     const pending = m.info === "loading";
-    const secretOff = !info?.canReveal ? "Editor access is required to reveal secrets" : undefined;
+    const secretOff = !info?.canReveal ? "Your role does not include using secrets here" : undefined;
     const hasCreds = n.kind === "assets" || n.kind === "credentials";
     const isOtp = n.kind === "otp";
     return (
