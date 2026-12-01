@@ -38,7 +38,7 @@ export default async function RegistersPage({ searchParams }: { searchParams: Pr
   );
   return (
     <div className="stack">
-      <PageHead title="Change register">
+      <PageHead eyebrow="Procedures" title="Change register" sub="Planned changes per organization, from submission through approval to outcome.">
         {canCreate ? <Link href="/registers/new" className="btn btn-primary"><Plus size={15} />New change</Link> : null}
       </PageHead>
       <section className="card">

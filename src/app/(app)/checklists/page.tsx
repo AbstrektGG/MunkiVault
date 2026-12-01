@@ -34,7 +34,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
   };
   return (
     <div className="stack">
-      <PageHead title="Checklists">
+      <PageHead eyebrow="Procedures" title="Checklists" sub="Reusable templates for repeatable work, and the runs in progress.">
         {canStart ? <Link href="/checklists/new" className="btn btn-primary"><Plus size={15} />Start a checklist</Link> : null}
       </PageHead>
       <section className="card">

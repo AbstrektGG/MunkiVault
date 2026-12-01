@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
+import { withBase } from "@/lib/base-path";
 
 type Summary = {
   total: number; imported: number; skipped: number; failed: { name: string; reason: string }[];
@@ -24,7 +25,7 @@ export function KeeperImport({ vaults, initialOrg }: { vaults: { id: string; nam
     data.set("mode", mode);
     setBusy(true); setError("");
     try {
-      const res = await fetch("/api/import/keeper", { method: "POST", body: data });
+      const res = await fetch(withBase("/api/import/keeper"), { method: "POST", body: data });
       const json = (await res.json().catch(() => ({}))) as { summary?: Summary; error?: string };
       if (!res.ok || !json.summary) { setError(json.error ?? "The import failed."); return; }
       if (mode === "preview") { setPreview(json.summary); setDone(null); } else { setDone(json.summary); setPreview(null); }

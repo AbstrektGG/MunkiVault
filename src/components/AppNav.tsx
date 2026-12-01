@@ -10,6 +10,7 @@ import {
 import { logoutAction } from "@/app/actions";
 import { Logo } from "./Logo";
 import { ThemeSwitch } from "./ThemeSwitch";
+import { COOKIE_PATH } from "@/lib/base-path";
 
 function Item({ href, icon, label, exact, collapsed }: { href: string; icon: ReactNode; label: string; exact?: boolean; collapsed: boolean }) {
   const path = usePathname();
@@ -36,12 +37,12 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const toggle = () => {
     setCollapsed(!collapsed);
-    document.cookie = `mv_sidebar=${!collapsed ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
+    document.cookie = `mv_sidebar=${!collapsed ? "collapsed" : "open"}; path=${COOKIE_PATH}; max-age=31536000; samesite=lax`;
   };
   return (
     <aside className={`sidebar${collapsed ? " collapsed" : ""}`} aria-label="Application menu">
       <div className="sidebar-top">
-        <Link href="/" className="brand" title="MunkiVault"><Logo size={30} /><span className="nav-label">MunkiVault</span></Link>
+        <Link href="/" className="brand" title="MunkiVault"><Logo size={30} /><span className="nav-label">Munki<span className="brand-accent">Vault</span></span></Link>
         <button type="button" className="btn btn-ghost btn-icon collapse-btn" onClick={toggle}
           aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}>
           {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}

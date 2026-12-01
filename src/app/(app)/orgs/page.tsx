@@ -14,7 +14,7 @@ export default async function OrgsPage() {
   const groups = [["internal", "Internal infrastructure"], ["customer", "Customers"]] as const;
   return (
     <div className="stack">
-      <PageHead title="Organizations">
+      <PageHead eyebrow="Vault" title="Organizations" sub="Customers and your own infrastructure, each with its own entries and access list.">
         {user.role === "admin" ? <Link href="/orgs/new" className="btn btn-primary"><Plus size={15} />New organization</Link> : null}
       </PageHead>
       {!orgs.length ? <div className="card"><Empty title="No organizations to show" /></div> : null}

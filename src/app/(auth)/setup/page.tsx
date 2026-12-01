@@ -4,12 +4,13 @@ import { hasAnyUser } from "@/lib/auth";
 import { masterKeyConfigured } from "@/lib/crypto";
 import { Brand } from "@/components/Brand";
 import { ActionForm, Submit } from "@/components/ui";
+import { isDemo } from "@/lib/demo";
 
 export const metadata = { title: "Set up" };
 export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
-  if (await hasAnyUser()) redirect("/login");
+  if (isDemo() || (await hasAnyUser())) redirect("/login");
   return (
     <main className="auth">
       <div className="card auth-card">

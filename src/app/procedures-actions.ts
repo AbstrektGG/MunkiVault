@@ -8,6 +8,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, changes, checklistRuns, checklistTemplates, type ChecklistRunStep, type ChecklistStep } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { requireLicensed } from "@/lib/licence";
 import { audit, has, isUuid, requireOrg } from "@/lib/access";
 import { CHANGE_CATEGORIES, CHANGE_RISKS, changeRef, isChangeStatus, transitions } from "@/lib/procedures";
 import type { FormState } from "./actions";
@@ -47,6 +48,7 @@ export async function saveTemplateAction(templateId: string | null, _prev: FormS
   let id = templateId;
   try {
     const user = await requireUser();
+    await requireLicensed();
     const name = str(form, "name"), description = str(form, "description") || null;
     if (!name || name.length > 150) return { error: "Enter a name (up to 150 characters)." };
     const steps = parseSteps(String(form.get("steps") ?? ""));
@@ -67,6 +69,7 @@ export async function saveTemplateAction(templateId: string | null, _prev: FormS
 
 export async function deleteTemplateAction(templateId: string) {
   const user = await requireUser();
+  await requireLicensed();
   const [t] = isUuid(templateId) ? await db.select().from(checklistTemplates).where(eq(checklistTemplates.id, templateId)).limit(1) : [];
   if (!t) redirect("/checklists");
   if (t.createdBy !== user.id && user.role !== "admin") throw new Error("Only the creator or an administrator can delete this template.");

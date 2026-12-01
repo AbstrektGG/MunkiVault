@@ -4,6 +4,7 @@ import { iconImages } from "@/db/schema";
 import { currentUser } from "@/lib/auth";
 import { audit } from "@/lib/access";
 import { sameOrigin } from "@/lib/request";
+import { DEMO_REFUSAL, isDemo } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 const MAX = 100 * 1024;
@@ -18,6 +19,8 @@ function sniff(b: Buffer): string | null {
 }
 
 export async function POST(req: NextRequest) {
+  // Nobody may upload files to the shared demo (lib/demo.ts).
+  if (isDemo()) return NextResponse.json({ error: DEMO_REFUSAL }, { status: 403 });
   if (!sameOrigin(req)) return NextResponse.json({ error: "Cross-site request refused." }, { status: 403 });
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });

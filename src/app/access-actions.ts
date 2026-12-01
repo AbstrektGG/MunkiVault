@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/auth";
 import { audit, isUuid, permsFor, requireOrg } from "@/lib/access";
 import { ALL_PERMS, isPerm } from "@/lib/permissions";
 import type { FormState } from "./actions";
+import { blockInDemo, DEMO_REFUSAL, isDemo } from "@/lib/demo";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const fail = (err: unknown): FormState => ({ error: err instanceof Error ? err.message : "Something went wrong." });
@@ -99,6 +100,7 @@ export async function removeGrantAction(orgId: string, grantId: string) {
 // ---------- Groups (administrators) ----------
 
 export async function saveGroupAction(groupId: string | null, _prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const name = str(form, "name"), description = str(form, "description") || null;
@@ -118,6 +120,7 @@ export async function saveGroupAction(groupId: string | null, _prev: FormState, 
 }
 
 export async function deleteGroupAction(groupId: string) {
+  blockInDemo(); // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   if (!isUuid(groupId)) return;
   const [g] = await db.delete(groups).where(eq(groups.id, groupId)).returning();
@@ -127,6 +130,7 @@ export async function deleteGroupAction(groupId: string) {
 }
 
 export async function setGroupMembersAction(groupId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     if (!isUuid(groupId)) return { error: "Unknown group." };
@@ -149,6 +153,7 @@ export async function setGroupMembersAction(groupId: string, _prev: FormState, f
 // ---------- Roles (administrators) ----------
 
 export async function saveRoleAction(roleId: string | null, _prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const name = str(form, "name"), description = str(form, "description") || null;
@@ -172,6 +177,7 @@ export async function saveRoleAction(roleId: string | null, _prev: FormState, fo
 }
 
 export async function deleteRoleAction(roleId: string) {
+  blockInDemo(); // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   const role = await roleById(roleId);
   if (role.builtIn) throw new Error("Built-in roles cannot be deleted.");

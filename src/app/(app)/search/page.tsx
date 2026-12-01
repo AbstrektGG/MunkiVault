@@ -46,7 +46,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const matchedOrgs = q.length >= 2 ? orgs.filter((o) => o.name.toLowerCase().includes(q.toLowerCase())) : [];
   return (
     <div className="stack">
-      <PageHead title={q ? `Results for "${q}"` : "Search"} />
+      <PageHead eyebrow="Search" title={q ? `Results for "${q}"` : "Search"} />
       {q.length < 2 ? <p className="muted">Type at least two characters in the search box above, or #tag to find tagged entries. Secrets are never searched.</p> : null}
       {matchedOrgs.length ? (
         <section className="card"><div className="card-head"><h2>Organizations</h2></div>

@@ -12,7 +12,7 @@ export default async function Page() {
   const rows = await recentFor(user.id, orgs.map((o) => o.id), 50);
   return (
     <div className="stack">
-      <PageHead title="Recently used" />
+      <PageHead eyebrow="Overview" title="Recently used" />
       <p className="muted">The last 50 entries you opened.</p>
       <section className="card">{rows.length ? <EntryRefList rows={rows} /> : <Empty title="Entries you open appear here" />}</section>
     </div>

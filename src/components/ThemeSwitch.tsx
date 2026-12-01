@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { COOKIE_PATH } from "@/lib/base-path";
 
 type Theme = "light" | "dark" | "system";
 const OPTIONS: [Theme, string, typeof Sun][] = [["light", "Light", Sun], ["dark", "Dark", Moon], ["system", "System", Monitor]];
@@ -16,7 +17,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const choose = (t: Theme) => {
     setTheme(t);
     if (t === "system") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
-    document.cookie = `mv_theme=${t}; path=/; max-age=31536000; samesite=lax`;
+    document.cookie = `mv_theme=${t}; path=${COOKIE_PATH}; max-age=31536000; samesite=lax`;
   };
   return (
     <div className={`theme-switch${compact ? " compact" : ""}`} role="radiogroup" aria-label="Theme">

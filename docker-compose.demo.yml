@@ -1,0 +1,60 @@
+# The MunkiVault demo. Private: reached only through the MunkiSee server at app.munkiwho.com/vault/,
+# for our own MunkiWho tenant, while signed in (MunkiSee: api/src/services/vaultDemo.js).
+#
+#   First time:  ./scripts/demo-setup.sh
+#   Update:      docker compose -f docker-compose.demo.yml -p munkivault-demo --env-file .env.demo up -d --build
+#
+# A separate project from any real install, with its own database, running with MUNKIVAULT_DEMO=on:
+# one sample vault that is wiped and filled again every hour. See src/lib/demo.ts.
+#
+# No port is published. The app joins munkisee-edge, the private network the MunkiSee app server is
+# already on, as "munkivault-demo", and only answers requests carrying MUNKIVAULT_DEMO_GATE_SECRET
+# (src/middleware.ts), which only the MunkiSee server holds.
+#
+# Memory is capped because the demo shares a 2 GB server with the live services.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: munki
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/demo-setup.sh first}
+      POSTGRES_DB: munkivault_demo
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30"]
+    volumes:
+      - munkivault-demo-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U munki -d munkivault_demo"]
+      interval: 5s
+      retries: 20
+    mem_limit: 192m
+
+  app:
+    build:
+      context: .
+      args:
+        MUNKIVAULT_BASE_PATH: /vault
+    image: munkivault-demo:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env.demo
+    environment:
+      DATABASE_URL: postgres://munki:${POSTGRES_PASSWORD}@db:5432/munkivault_demo
+      MUNKIVAULT_DEMO: "on"
+      MUNKIVAULT_DATA_DIR: /app/data
+      APP_URL: https://app.munkiwho.com/vault
+      NODE_OPTIONS: --max-old-space-size=256
+    networks:
+      default: {}
+      munkisee-edge:
+        aliases: [munkivault-demo]
+    mem_limit: 384m
+
+volumes:
+  munkivault-demo-db:
+
+networks:
+  munkisee-edge:
+    external: true

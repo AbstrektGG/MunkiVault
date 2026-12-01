@@ -13,6 +13,7 @@ export default async function OrgLayout({ children, params }: { children: ReactN
   return (
     <>
       <PageHead
+        eyebrow="Vault"
         crumbs={org.ownerId ? [] : [["Organizations", "/orgs"]]}
         title={org.ownerId
           ? <>My vault <span className="badge badge-accent" style={{ verticalAlign: "middle" }}>Private</span></>

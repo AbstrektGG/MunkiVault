@@ -47,6 +47,57 @@ single sign-on.
 | Audit log | Sign-ins, reveals, changes, access changes and RDP downloads, with actor and IP |
 | Search | Across systems, credentials, certificates and documents you can access. Secrets are never searched |
 
+## Licensing
+
+MunkiVault is included with a MunkiWho licence and runs on your own server only. Under Settings,
+Licence and updates, enter your MunkiWho licence key: the same key your MunkiWho server uses. It is
+stored encrypted, or can be set with `MUNKIVAULT_LICENSE_KEY` instead.
+
+Every 12 hours MunkiVault sends the key and its version number to the Munki licence server
+(`https://api.munkisee.com`) and nothing else. It is licensed while that key's MunkiWho licence is
+active and its plan includes MunkiVault (every MunkiWho plan does).
+
+| State | What it means |
+| --- | --- |
+| Licensed | The last check-in confirmed the licence |
+| Activating | A key is entered but has not checked in yet. Allowed for 7 days after install |
+| Licensed, server unreachable | Check-ins are failing. Keeps working for 7 days after the last good one |
+| Not licensed | No key, a key without MunkiWho, or an inactive licence |
+
+When MunkiVault is not licensed it becomes **read-only**, and it never locks anybody out of what
+is already stored. Everyone can still sign in, view, reveal, copy and export. Nobody can create,
+edit or delete entries, folders, organizations, access grants or checklist templates until the
+licence is fixed. A banner on every page says why.
+
+## Update notices
+
+Every 6 hours MunkiVault asks the Munki download server for the current release
+(`GET /updates/munkivault`). When a newer version exists, administrators see a notice and Settings,
+Licence and updates shows the command to run (see [Updating an existing install](#updating-an-existing-install)).
+MunkiVault never installs anything by itself. Set `MUNKIVAULT_UPDATE_CHECK=off` to stop checking.
+
+## The demo
+
+`MUNKIVAULT_DEMO=on` turns an install into a demo: one sample vault with two made-up customers,
+entered with one click as a shared demo administrator, and wiped and filled again every hour
+(`MUNKIVAULT_DEMO_RESET_MINUTES`). It has no licence, makes no outside connections, keeps no IP
+addresses, and refuses uploads, alerts, single sign-on, breach checks, Entra ID, account, password and
+two-factor changes (`src/lib/demo.ts`).
+
+It is private. `src/middleware.ts` answers only requests carrying `MUNKIVAULT_DEMO_GATE_SECRET`, and
+only the MunkiSee app server holds that secret: it serves the demo at `app.munkiwho.com/vault/` to the
+tenants on its `MUNKIVAULT_DEMO_TENANTS` list, while signed in (MunkiSee: `api/src/services/vaultDemo.js`).
+MunkiWho's sidebar shows a MunkiVault demo link to those tenants only.
+
+To run it on the shared server, from this repository:
+
+```bash
+./scripts/demo-setup.sh
+```
+
+It builds the demo under `/vault` (`MUNKIVAULT_BASE_PATH`), joins the `munkisee-edge` network with no
+published port, and prints the three settings to add to the MunkiSee app's `.env`.
+
 ## Running with npm (development)
 
 Requires Node 22 and PostgreSQL 14 or newer.
@@ -91,7 +142,7 @@ before, so existing secrets stay readable), offers to copy your existing data ac
 and starts MunkiVault and its own PostgreSQL at http://localhost:3000. Both restart by themselves when
 Docker starts.
 
-To update to the latest version, one command:
+To update to the latest release (from the Munki download server), one command:
 
 ```bash
 ./scripts/update.sh
@@ -132,6 +183,9 @@ Notes:
 | `OIDC_NAME` | Label on the sign-in button |
 | `OIDC_ALLOWED_DOMAINS` | Comma separated email domains allowed through SSO. Empty allows any |
 | `OIDC_AUTO_PROVISION` | `true` creates an account on first SSO sign-in, `false` requires an administrator to add the user first |
+| `MUNKIVAULT_LICENSE_KEY` | Your MunkiWho licence key. Optional: a key saved under Settings, Licence and updates takes over from this |
+| `MUNKIVAULT_LICENSE_SERVER_URL` | The licence and download server. Default `https://api.munkisee.com`; change only when told to |
+| `MUNKIVAULT_UPDATE_CHECK` | `off` stops the update check |
 
 ### Integrations
 
@@ -236,20 +290,37 @@ type or field there needs no migration: add it to the list and it appears in the
 
 ## Updating an existing install
 
-With Docker: `./scripts/update.sh`.
+Updates come from the Munki download server (the admin plane), the same place the MunkiWho Linux
+server updates from, never from GitHub. Settings, Licence and updates says when a new version is out.
 
-With npm: stop the server (Ctrl+C), then
+With Docker:
+
+```bash
+./scripts/update.sh
+```
+
+With npm, stop the server (Ctrl+C), then:
 
 ```bash
 ./scripts/update-local.sh
 ```
 
+Both ask the server for the current release, download it, check it against its published SHA-256,
+back up (Docker: the database and attachments too), install it and rebuild. If the new version does
+not start or build, the previous code is put back. Your `.env` files, data, backups and your own
+certificates in `certs/` are kept, and the replaced code is saved in `backups/`. Add `--check` to
+only see whether a newer version exists.
+
+### Publishing a release
+
+Raise `version` in `package.json`, commit, then:
+
 ```bash
-npm start
+./scripts/make-release.sh
 ```
 
-The script pulls the latest code, installs any new packages, applies database changes (reading
-`DATABASE_URL` from `.env.local`) and builds.
+Upload the file it makes, `dist/munkivault-<version>.tar.gz`, in the admin console under Downloads,
+on the MunkiVault row. Installs see it within 6 hours.
 
 ## Tests
 

@@ -52,11 +52,11 @@ function emailBody(n: Note) {
   const items = n.items ?? [];
   const text = [n.title, "", n.text ?? "", ...items.map((i) => `- ${i.label}${i.detail ? `: ${i.detail}` : ""}${i.href ? ` (${abs(i.href)})` : ""}`),
     n.more ? `and ${n.more} more` : "", n.link ? `\n${n.link.label}: ${abs(n.link.href)}` : ""].filter((l, idx) => l !== "" || idx === 1).join("\n");
-  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1d2420">
+  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#141f18">
 <h2 style="font-size:17px;margin:0 0 10px">${esc(n.title)}</h2>${n.text ? `<p>${esc(n.text)}</p>` : ""}
-${items.length ? `<ul style="padding-left:18px">${items.map((i) => `<li style="margin:4px 0">${i.href ? `<a href="${esc(abs(i.href))}">${esc(i.label)}</a>` : esc(i.label)}${i.detail ? ` <span style="color:#5b6257">${esc(i.detail)}</span>` : ""}</li>`).join("")}</ul>` : ""}
-${n.more ? `<p style="color:#5b6257">and ${n.more} more</p>` : ""}${n.link ? `<p><a href="${esc(abs(n.link.href))}">${esc(n.link.label)}</a></p>` : ""}
-<p style="color:#8a9185;font-size:12px">Sent by MunkiVault</p></div>`;
+${items.length ? `<ul style="padding-left:18px">${items.map((i) => `<li style="margin:4px 0">${i.href ? `<a href="${esc(abs(i.href))}">${esc(i.label)}</a>` : esc(i.label)}${i.detail ? ` <span style="color:#657268">${esc(i.detail)}</span>` : ""}</li>`).join("")}</ul>` : ""}
+${n.more ? `<p style="color:#657268">and ${n.more} more</p>` : ""}${n.link ? `<p><a href="${esc(abs(n.link.href))}">${esc(n.link.label)}</a></p>` : ""}
+<p style="color:#909d93;font-size:12px">Sent by MunkiVault</p></div>`;
   return { text, html };
 }
 

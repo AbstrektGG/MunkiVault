@@ -6,6 +6,10 @@ import { audit } from "@/lib/access";
 import { ssoConfig, writeSetting, encryptForSettings } from "@/lib/settings";
 import { redirectUri, testSso } from "@/lib/oidc";
 import type { FormState } from "./actions";
+import { checkLicence, saveLicenceKey } from "@/lib/licence";
+import { reasonText } from "@/lib/licence-rules";
+import { checkForUpdates } from "@/lib/updates";
+import { blockInDemo, DEMO_REFUSAL, isDemo } from "@/lib/demo";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -28,6 +32,7 @@ function parseSso(form: FormData, currentSecret: string) {
 }
 
 export async function saveSsoAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const current = await ssoConfig();
@@ -41,6 +46,7 @@ export async function saveSsoAction(_prev: FormState, form: FormData): Promise<F
 }
 
 export async function testSsoAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     await requireAdmin();
     const current = await ssoConfig();
@@ -55,6 +61,7 @@ export async function testSsoAction(_prev: FormState, form: FormData): Promise<F
 
 // Stops using the values saved here, so the OIDC_* environment variables apply again.
 export async function resetSsoAction() {
+  blockInDemo(); // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   await writeSetting("sso", null, admin.id);
   await audit(admin, "settings.sso_changed", { detail: "Using environment variables" });
@@ -62,6 +69,7 @@ export async function resetSsoAction() {
 }
 
 export async function saveSecurityAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   const hours = Number(form.get("sessionHours"));
   if (!Number.isInteger(hours) || hours < 1 || hours > 720) return { error: "Session length must be between 1 and 720 hours." };
@@ -73,4 +81,38 @@ export async function saveSecurityAction(_prev: FormState, form: FormData): Prom
   await audit(admin, "settings.security_changed", { detail: `Two-factor ${require2fa ? "required" : "optional"}, sessions ${hours} h` });
   revalidatePath("/admin/security");
   return { ok: "Saved. The session length applies to new sign-ins." };
+}
+
+// ---------- Licence and updates ----------
+
+export async function saveLicenceKeyAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
+  const admin = await requireAdmin();
+  const key = String(form.get("licenceKey") ?? "").trim();
+  if (key.length > 200) return { error: "That does not look like a licence key." };
+  const v = await saveLicenceKey(key, admin.id);
+  await audit(admin, "settings.licence_changed", { detail: key ? `Key ending ${key.slice(-4)}` : "Key removed" });
+  revalidatePath("/", "layout");
+  if (!key) return { ok: v.keySource === "environment" ? "Removed. The key from MUNKIVAULT_LICENSE_KEY applies again." : "Removed." };
+  if (v.state === "active") return { ok: "Saved and verified. MunkiVault is licensed." };
+  if (v.error) return { error: `Saved, but the licence server could not be reached: ${v.error}. It will try again within the hour.` };
+  return { error: `Saved, but this key does not license MunkiVault. ${reasonText(v.reason)}` };
+}
+
+export async function checkLicenceNowAction(_prev: FormState): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
+  await requireAdmin();
+  const v = await checkLicence();
+  revalidatePath("/", "layout");
+  if (v.error) return { error: `Could not reach the licence server: ${v.error}` };
+  return v.licensed ? { ok: "Checked. MunkiVault is licensed." } : { error: reasonText(v.reason) || "Not licensed." };
+}
+
+export async function checkUpdatesNowAction(_prev: FormState): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
+  await requireAdmin();
+  const u = await checkForUpdates();
+  revalidatePath("/", "layout");
+  if (u.error) return { error: `Could not reach the update server: ${u.error}` };
+  return { ok: u.available && u.latest ? `Version ${u.latest.version} is available.` : `You are on the latest version (${u.current}).` };
 }

@@ -10,11 +10,11 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   await requireAdmin();
   const tabs: [string, string, boolean?][] = [
     ["/admin", "Overview", true], ["/admin/users", "Users"], ["/admin/groups", "Groups"], ["/admin/roles", "Roles"],
-    ["/admin/sso", "Single sign-on"], ["/admin/security", "Security"], ["/admin/integrations", "Integrations"], ["/admin/audit", "Audit log"], ["/admin/system", "System"],
+    ["/admin/sso", "Single sign-on"], ["/admin/security", "Security"], ["/admin/integrations", "Integrations"], ["/admin/audit", "Audit log"], ["/admin/licence", "Licence and updates"], ["/admin/system", "System"],
   ];
   return (
     <div className="stack">
-      <PageHead title="Settings" />
+      <PageHead eyebrow="Administration" title="Settings" />
       <nav className="tabs settings-tabs" aria-label="Settings sections">
         {tabs.map(([href, label, exact]) => <NavLink key={href} href={href} exact={exact}>{label}</NavLink>)}
       </nav>

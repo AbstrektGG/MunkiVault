@@ -5,6 +5,11 @@ import { db } from "@/db";
 import { auditLog, grants, groupMembers, organizations, roles } from "@/db/schema";
 import { clientIp, requireUser, type User } from "./auth";
 import { ALL_PERMS, isPerm, type Perm } from "./permissions";
+import { isLicensed, READ_ONLY_MESSAGE } from "./licence";
+
+// What an unlicensed install withholds: everything that changes stored content. Viewing and using
+// secrets stay, so nobody is ever locked out of what they already keep here.
+const WRITE_PERMS: readonly Perm[] = ["edit", "delete", "manage"];
 
 export type Org = typeof organizations.$inferSelect;
 
@@ -25,8 +30,8 @@ export async function permsForOrgs(user: User, orgs: Pick<Org, "id" | "ownerId">
   const out: Record<string, Perm[]> = {};
   const shared = orgs.filter((o) => !o.ownerId);
   for (const o of orgs) if (o.ownerId === user.id) out[o.id] = [...ALL_PERMS];
-  if (user.role === "admin") { for (const o of shared) out[o.id] = [...ALL_PERMS]; return out; }
-  if (!shared.length) return out;
+  if (user.role === "admin") { for (const o of shared) out[o.id] = [...ALL_PERMS]; return readOnlyUnlessLicensed(out); }
+  if (!shared.length) return readOnlyUnlessLicensed(out);
   const groupIds = await groupIdsOf(user.id);
   const who = groupIds.length ? or(eq(grants.userId, user.id), inArray(grants.groupId, groupIds)) : eq(grants.userId, user.id);
   const rows = await db.select({ orgId: grants.orgId, permissions: roles.permissions }).from(grants)
@@ -38,6 +43,13 @@ export async function permsForOrgs(user: User, orgs: Pick<Org, "id" | "ownerId">
   }
   // A role without "view" grants nothing.
   for (const id of Object.keys(out)) if (!out[id].includes("view")) delete out[id];
+  return readOnlyUnlessLicensed(out);
+}
+
+// Applied to every answer above, so pages hide what cannot be done and every action refuses it.
+async function readOnlyUnlessLicensed(out: Record<string, Perm[]>): Promise<Record<string, Perm[]>> {
+  if (await isLicensed()) return out;
+  for (const id of Object.keys(out)) out[id] = out[id].filter((p) => !WRITE_PERMS.includes(p));
   return out;
 }
 
@@ -62,6 +74,7 @@ export async function requireOrg(orgId: string, need: Perm = "view") {
   if (!org) notFound();
   const perms = await permsFor(user, org);
   if (!perms.length) notFound();
+  if (WRITE_PERMS.includes(need) && !(await isLicensed())) throw new Error(READ_ONLY_MESSAGE);
   if (!perms.includes(need)) throw new Error(DENIED[need]);
   return { user, org, perms };
 }

@@ -52,7 +52,7 @@ export default async function Dashboard() {
   ];
   return (
     <div className="stack">
-      <PageHead title={`Welcome, ${user.name.split(" ")[0]}`} />
+      <PageHead eyebrow="Dashboard" title={`Welcome, ${user.name.split(" ")[0]}`} sub="What is due, what you use most, and what needs your attention." />
       {!orgs.some((o) => !o.ownerId) ? (
         <div className="card"><Empty title="No organizations yet">
           {user.role === "admin"
