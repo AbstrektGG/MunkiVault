@@ -48,8 +48,44 @@
   --mv-focus: 0 0 0 3px rgba(15, 81, 97, 0.35);
 }
 
+/* Dark theme: when chosen explicitly, or when the system prefers dark and light was not chosen. */
+:root[data-theme="dark"] {
+    --mv-bg: #121411;
+    --mv-surface: #1a1d19;
+    --mv-surface-2: #232721;
+    --mv-border: #2f342c;
+    --mv-border-strong: #4a5145;
+    --mv-text: #eceee9;
+    --mv-text-muted: #a2a99c;
+
+    --mv-accent: #63bccf;
+    --mv-accent-hover: #86cddc;
+    --mv-accent-contrast: #082b33;
+    --mv-accent-soft: #15323a;
+    --mv-logo-ink: #63bccf;
+    --mv-logo-paper: #e8f3f5;
+
+    --mv-danger: #f28b82;
+    --mv-danger-soft: #3b1d1b;
+    --mv-warning: #f2c261;
+    --mv-warning-soft: #3a2e12;
+    --mv-success: #5fc39a;
+    --mv-success-soft: #1b3329;
+
+    --mv-icon-folder: #e3b55b;
+    --mv-icon-system: #7fb2dc;
+    --mv-icon-key: #f2c261;
+    --mv-icon-cert: #5fc39a;
+    --mv-icon-doc: #a2a99c;
+    --mv-icon-otp: #c4a3e6;
+    --mv-icon-org: #a2a99c;
+
+    --mv-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+    --mv-focus: 0 0 0 3px rgba(99, 188, 207, 0.4);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --mv-bg: #121411;
     --mv-surface: #1a1d19;
     --mv-surface-2: #232721;

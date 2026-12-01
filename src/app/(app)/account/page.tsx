@@ -1,6 +1,7 @@
 import { changePasswordAction } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import { ActionForm, Submit } from "@/components/ui";
+import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { PageHead } from "@/components/server";
 
 export const metadata = { title: "Account" };
@@ -17,6 +18,11 @@ export default async function AccountPage() {
           <div><dt>Role</dt><dd>{user.role === "admin" ? "Administrator" : "Member"}</dd></div>
           <div><dt>Sign-in</dt><dd>{[user.passwordHash ? "Local password" : null, user.ssoSubject ? "Single sign-on" : null].filter(Boolean).join(", ") || "Single sign-on (not yet linked)"}</dd></div>
         </dl>
+      </section>
+      <section className="card card-body">
+        <h2 style={{ marginBottom: 6 }}>Appearance</h2>
+        <p className="muted small" style={{ marginBottom: 12 }}>Choose a theme for this browser. System follows your computer&apos;s light or dark setting.</p>
+        <ThemeSwitch />
       </section>
       {user.passwordHash ? (
         <section className="card card-body">

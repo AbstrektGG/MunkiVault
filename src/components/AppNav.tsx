@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { Logo } from "./Logo";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 function Item({ href, icon, label, exact, collapsed }: { href: string; icon: ReactNode; label: string; exact?: boolean; collapsed: boolean }) {
   const path = usePathname();
@@ -60,6 +61,7 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
           <span className="user-text nav-label"><span className="user-name">{user.name}</span><span className="muted small">{user.email}</span></span>
         </button>
         <div className="user-menu-panel" role="menu">
+          <div className="menu-theme"><span className="muted small">Theme</span><ThemeSwitch compact /></div>
           <Link href="/account" role="menuitem"><UserCog size={15} />Account</Link>
           <form action={logoutAction}><button type="submit" role="menuitem"><LogOut size={15} />Sign out</button></form>
         </div>
