@@ -1,21 +1,25 @@
-# Copy .env.example to .env, set MUNKIVAULT_MASTER_KEY and POSTGRES_PASSWORD, then: docker compose up -d
+# First time: ./scripts/docker-setup.sh    Afterwards: ./scripts/update.sh
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: munki
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/docker-setup.sh first}
       POSTGRES_DB: munkivault
     volumes:
       - munkivault-db:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U munki -d munkivault"]
       interval: 5s
-      retries: 10
+      retries: 20
 
   app:
-    build: .
+    build:
+      context: .
+      # Only needed when packages must be fetched through a proxy on this machine's own address.
+      network: ${MUNKIVAULT_BUILD_NETWORK:-default}
+    image: munkivault:latest
     restart: unless-stopped
     depends_on:
       db:
@@ -24,7 +28,9 @@ services:
     environment:
       DATABASE_URL: postgres://munki:${POSTGRES_PASSWORD}@db:5432/munkivault
     ports:
-      - "3000:3000"
+      # Only this computer can reach it by default. Set MUNKIVAULT_BIND=0.0.0.0 in .env to share it
+      # on the network, and put it behind HTTPS before you do.
+      - "${MUNKIVAULT_BIND:-127.0.0.1}:${MUNKIVAULT_PORT:-3000}:3000"
 
 volumes:
   munkivault-db:

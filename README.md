@@ -32,7 +32,7 @@ single sign-on.
 | Audit log | Sign-ins, reveals, changes, access changes and RDP downloads, with actor and IP |
 | Search | Across systems, credentials, certificates and documents you can access. Secrets are never searched |
 
-## Quick start (development)
+## Running with npm (development)
 
 Requires Node 22 and PostgreSQL 14 or newer.
 
@@ -60,21 +60,47 @@ npm run dev
 
 Open http://localhost:3000. The first visit asks you to create the administrator account.
 
-## Deploying with Docker
+## Running with Docker (recommended)
+
+Requires Docker: on Windows, Docker Desktop with WSL integration turned on for your distro
+(Settings > Resources > WSL integration).
+
+First time, from the repository folder:
 
 ```bash
-cp .env.example .env
+./scripts/docker-setup.sh
 ```
 
-Set `MUNKIVAULT_MASTER_KEY`, `APP_URL` and add a `POSTGRES_PASSWORD` line to `.env`, then:
+This creates `.env` (reusing `MUNKIVAULT_MASTER_KEY` from `.env.local` if you ran MunkiVault with npm
+before, so existing secrets stay readable), offers to copy your existing data across, builds the image
+and starts MunkiVault and its own PostgreSQL at http://localhost:3000. Both restart by themselves when
+Docker starts.
+
+To update to the latest version, one command:
 
 ```bash
-docker compose up -d --build
+./scripts/update.sh
 ```
 
-Run it behind a TLS terminating reverse proxy and set `APP_URL` to the public `https://` address.
-Session cookies are marked `Secure` only when `APP_URL` starts with `https://`. The proxy must set
-`X-Forwarded-For` for the audit log to record client addresses.
+It pulls the code, rebuilds and restarts. Database changes are applied automatically on start.
+
+Backups:
+
+```bash
+./scripts/backup.sh
+```
+
+writes a compressed database dump to `backups/`. The encryption key is not in the backup: keep a copy of
+`MUNKIVAULT_MASTER_KEY` from `.env` somewhere safe and separate.
+
+Notes:
+
+- **Corporate networks that inspect HTTPS**: put the proxy's root certificate (`.pem` or `.crt`) in
+  `certs/` before building. The setup script copies `~/windows-roots.pem` there if it exists.
+- **Sharing on the network**: by default MunkiVault only listens on this computer. Set
+  `MUNKIVAULT_BIND=0.0.0.0` in `.env` (and put it behind HTTPS, with `APP_URL` set to the https address).
+- **Logs**: `docker compose logs -f app`. **Stop**: `docker compose stop`. **Start**: `docker compose start`.
+- `docker compose down -v` deletes the database volume. Take a backup first.
 
 ## Configuration
 
