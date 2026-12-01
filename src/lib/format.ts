@@ -26,3 +26,10 @@ export function expiryLabel(days: number | null): string {
   if (days === 0) return "Expires today";
   return `${days} day${days === 1 ? "" : "s"} left`;
 }
+
+// Value for an <input type="datetime-local"> in the server's timezone (set TZ for the right one).
+export function toLocalInput(d: Date | null | undefined): string {
+  if (!d) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}

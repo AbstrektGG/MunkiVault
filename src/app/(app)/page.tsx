@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, auditLog, certificates, credentials, documents, organizations } from "@/db/schema";
+import { assets, auditLog, certificates, changes, checklistRuns, credentials, documents, organizations } from "@/db/schema";
+import { and, asc, gte, lte, or } from "drizzle-orm";
+import { CHANGE_STATUSES, changeRef, type ChangeStatus } from "@/lib/procedures";
+import { fmtDateTime } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
 import { accessibleOrgs } from "@/lib/access";
 import { upcomingExpirations } from "@/lib/expirations";
@@ -24,6 +27,17 @@ export default async function Dashboard() {
           .where(inArray(auditLog.orgId, ids)).orderBy(desc(auditLog.createdAt)).limit(12)
       : [],
   ]);
+  const shared = orgs.filter((o) => !o.ownerId).map((o) => o.id);
+  const soon = new Date(Date.now() + 14 * 86_400_000);
+  const [myRuns, upcoming] = shared.length ? await Promise.all([
+    db.select({ r: checklistRuns, orgName: organizations.name }).from(checklistRuns).innerJoin(organizations, eq(organizations.id, checklistRuns.orgId))
+      .where(and(inArray(checklistRuns.orgId, shared), eq(checklistRuns.assigneeId, user.id), eq(checklistRuns.status, "open")))
+      .orderBy(asc(checklistRuns.dueDate)).limit(6),
+    db.select({ c: changes, orgName: organizations.name }).from(changes).innerJoin(organizations, eq(organizations.id, changes.orgId))
+      .where(and(inArray(changes.orgId, shared), or(eq(changes.status, "submitted"),
+        and(inArray(changes.status, ["approved", "in_progress"]), lte(changes.scheduledStart, soon), gte(changes.scheduledStart, new Date(Date.now() - 86_400_000))))))
+      .orderBy(asc(changes.scheduledStart)).limit(6),
+  ]) : [[], []];
   const stats: [string, number, string][] = [
     ["Organizations", orgs.filter((o) => !o.ownerId).length, "/orgs"], ["Systems", nAssets, "/orgs"], ["Credentials", nCreds, "/orgs"],
     ["Certificates", nCerts, "/expirations"], ["Documents", nDocs, "/orgs"],
@@ -64,6 +78,23 @@ export default async function Dashboard() {
               </table></div>
             ) : <Empty title="Nothing expires in the next 60 days" />}
           </section>
+          <div className="grid-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
+            <section className="card">
+              <div className="card-head"><h2>My checklists</h2><Link href="/checklists?status=open&mine=1" className="small">View all</Link></div>
+              {myRuns.length ? <table><tbody>{myRuns.map(({ r, orgName }) => (
+                <tr key={r.id}><td className="primary"><Link href={`/checklists/${r.id}`}>{r.name}</Link><div className="muted small">{orgName}</div></td>
+                  <td className="nowrap small">{r.steps.filter((x) => x.done).length}/{r.steps.length}</td>
+                  <td className="nowrap">{r.dueDate ? <ExpiryBadge date={r.dueDate} /> : null}</td></tr>
+              ))}</tbody></table> : <Empty title="Nothing assigned to you" />}
+            </section>
+            <section className="card">
+              <div className="card-head"><h2>Changes needing attention</h2><Link href="/registers" className="small">Change register</Link></div>
+              {upcoming.length ? <table><tbody>{upcoming.map(({ c, orgName }) => (
+                <tr key={c.id}><td className="primary"><Link href={`/registers/${c.id}`}><span className="mono">{changeRef(c.ref)}</span> {c.title}</Link><div className="muted small">{orgName}{c.scheduledStart ? ` · ${fmtDateTime(c.scheduledStart)}` : ""}</div></td>
+                  <td><span className={`badge ${CHANGE_STATUSES[c.status as ChangeStatus]?.tone ?? ""}`}>{CHANGE_STATUSES[c.status as ChangeStatus]?.label}</span></td></tr>
+              ))}</tbody></table> : <Empty title="No changes awaiting approval or scheduled in the next 14 days" />}
+            </section>
+          </div>
           <section className="card">
             <div className="card-head"><h2>Recent activity</h2></div>
             <AuditTable rows={activity} showOrg />

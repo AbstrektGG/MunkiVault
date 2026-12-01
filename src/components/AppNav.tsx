@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   Building2, CalendarClock, KeyRound, LayoutDashboard, LockKeyhole, LogOut, PanelLeftClose, PanelLeftOpen, ScrollText,
-  Settings, ShieldCheck, Timer, UserCog, Users, UsersRound,
+  Settings, ShieldCheck, Timer, UserCog, Users, UsersRound, ListChecks, ClipboardList,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { Logo } from "./Logo";
@@ -18,6 +18,16 @@ function Item({ href, icon, label, exact, collapsed }: { href: string; icon: Rea
     <Link href={href} aria-current={active ? "page" : undefined} title={collapsed ? label : undefined}>
       {icon}<span className="nav-label">{label}</span>
     </Link>
+  );
+}
+
+// A titled group of menu items. When the menu is collapsed the title becomes a divider.
+function Section({ title, collapsed, children }: { title: string; collapsed: boolean; children: ReactNode }) {
+  return (
+    <nav className="nav" aria-label={title}>
+      {collapsed ? <hr className="nav-divider" /> : <div className="nav-title">{title}</div>}
+      {children}
+    </nav>
   );
 }
 
@@ -37,24 +47,33 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
           {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
         </button>
       </div>
-      <nav className="nav" aria-label="Main">
-        <Item href="/" exact icon={<LayoutDashboard size={16} />} label="Dashboard" collapsed={collapsed} />
-        <Item href={`/orgs/${vaultId}`} icon={<LockKeyhole size={16} />} label="My vault" collapsed={collapsed} />
-        <Item href="/orgs" exact icon={<Building2 size={16} />} label="Organizations" collapsed={collapsed} />
-        <Item href="/authenticator" icon={<Timer size={16} />} label="Authenticator" collapsed={collapsed} />
-        <Item href="/expirations" icon={<CalendarClock size={16} />} label="Expirations" collapsed={collapsed} />
-        <Item href="/generator" icon={<KeyRound size={16} />} label="Password generator" collapsed={collapsed} />
-      </nav>
-      {user.isAdmin ? (
-        <nav className="nav" aria-label="Administration">
-          <div className="nav-title nav-label">Administration</div>
-          <Item href="/admin/users" icon={<Users size={16} />} label="Users" collapsed={collapsed} />
-          <Item href="/admin/groups" icon={<UsersRound size={16} />} label="Groups" collapsed={collapsed} />
-          <Item href="/admin/roles" icon={<ShieldCheck size={16} />} label="Roles" collapsed={collapsed} />
-          <Item href="/admin/audit" icon={<ScrollText size={16} />} label="Audit log" collapsed={collapsed} />
-          <Item href="/admin/settings" icon={<Settings size={16} />} label="Settings" collapsed={collapsed} />
-        </nav>
-      ) : null}
+      <div className="nav-scroll">
+        <Section title="Overview" collapsed={collapsed}>
+          <Item href="/" exact icon={<LayoutDashboard size={16} />} label="Dashboard" collapsed={collapsed} />
+          <Item href="/expirations" icon={<CalendarClock size={16} />} label="Expirations" collapsed={collapsed} />
+        </Section>
+        <Section title="Vault" collapsed={collapsed}>
+          <Item href={`/orgs/${vaultId}`} icon={<LockKeyhole size={16} />} label="My vault" collapsed={collapsed} />
+          <Item href="/orgs" exact icon={<Building2 size={16} />} label="Organizations" collapsed={collapsed} />
+          <Item href="/authenticator" icon={<Timer size={16} />} label="Authenticator" collapsed={collapsed} />
+        </Section>
+        <Section title="Procedures" collapsed={collapsed}>
+          <Item href="/checklists" icon={<ListChecks size={16} />} label="Checklists" collapsed={collapsed} />
+          <Item href="/registers" icon={<ClipboardList size={16} />} label="Registers" collapsed={collapsed} />
+        </Section>
+        <Section title="Tools" collapsed={collapsed}>
+          <Item href="/generator" icon={<KeyRound size={16} />} label="Password generator" collapsed={collapsed} />
+        </Section>
+        {user.isAdmin ? (
+          <Section title="Administration" collapsed={collapsed}>
+            <Item href="/admin/users" icon={<Users size={16} />} label="Users" collapsed={collapsed} />
+            <Item href="/admin/groups" icon={<UsersRound size={16} />} label="Groups" collapsed={collapsed} />
+            <Item href="/admin/roles" icon={<ShieldCheck size={16} />} label="Roles" collapsed={collapsed} />
+            <Item href="/admin/audit" icon={<ScrollText size={16} />} label="Audit log" collapsed={collapsed} />
+            <Item href="/admin/settings" icon={<Settings size={16} />} label="Settings" collapsed={collapsed} />
+          </Section>
+        ) : null}
+      </div>
       <div className="user-menu">
         <button type="button" className="user-chip" aria-haspopup="menu" title={collapsed ? `${user.name} (${user.email})` : undefined}>
           <span className="avatar" aria-hidden>{user.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase()}</span>

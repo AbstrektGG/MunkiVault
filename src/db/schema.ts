@@ -199,3 +199,61 @@ export const auditLog = pgTable("audit_log", {
   ip: text("ip"),
   createdAt: ts("created_at").notNull().defaultNow(),
 }, (t) => [index("audit_created_idx").on(t.createdAt), index("audit_org_idx").on(t.orgId)]);
+
+// ---------- Procedures ----------
+
+export type ChecklistStep = { id: string; text: string; notes?: string };
+export type ChecklistRunStep = ChecklistStep & { done: boolean; doneBy?: string; doneByName?: string; doneAt?: string; comment?: string };
+
+// Reusable lists of steps, shared across organizations.
+export const checklistTemplates = pgTable("checklist_templates", {
+  id: id(),
+  name: text("name").notNull(),
+  description: text("description"),
+  steps: jsonb("steps").notNull().default([]).$type<ChecklistStep[]>(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+// A checklist being worked through for one organization. Steps are copied from the template at start.
+export const checklistRuns = pgTable("checklist_runs", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  templateId: uuid("template_id").references(() => checklistTemplates.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+  assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+  dueDate: date("due_date"),
+  status: text("status").notNull().default("open"), // open | completed | cancelled
+  steps: jsonb("steps").notNull().default([]).$type<ChecklistRunStep[]>(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  completedAt: ts("completed_at"),
+}, (t) => [index("checklist_runs_org_idx").on(t.orgId), index("checklist_runs_status_idx").on(t.status)]);
+
+// Change register.
+export const changes = pgTable("changes", {
+  id: id(),
+  ref: integer("ref").generatedAlwaysAsIdentity().notNull().unique(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  category: text("category").notNull().default("normal"), // standard | normal | emergency
+  risk: text("risk").notNull().default("medium"), // low | medium | high
+  status: text("status").notNull().default("draft"),
+  description: text("description"),
+  plan: text("plan"),
+  rollback: text("rollback"),
+  outcome: text("outcome"),
+  assetIds: uuid("asset_ids").array().notNull().default([]),
+  requestedBy: text("requested_by"),
+  ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+  approverId: uuid("approver_id").references(() => users.id, { onDelete: "set null" }),
+  approvedAt: ts("approved_at"),
+  scheduledStart: ts("scheduled_start"),
+  scheduledEnd: ts("scheduled_end"),
+  completedAt: ts("completed_at"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, (t) => [index("changes_org_idx").on(t.orgId), index("changes_status_idx").on(t.status), index("changes_start_idx").on(t.scheduledStart)]);

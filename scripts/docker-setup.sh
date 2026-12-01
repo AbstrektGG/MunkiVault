@@ -44,6 +44,12 @@ else
   chmod 600 .env
 fi
 
+# Times (audit log, change schedules) are shown in this computer's timezone.
+if ! grep -q '^TZ=' .env; then
+  tz=$(cat /etc/timezone 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's|.*/zoneinfo/||' || true)
+  [ -n "$tz" ] && [ "$tz" != "Etc/UTC" ] && echo "TZ=$tz" >> .env && echo "Using timezone $tz."
+fi
+
 # 2. Certificates for networks that inspect HTTPS (needed for the build to download packages)
 if ! ls certs/*.pem certs/*.crt >/dev/null 2>&1 && [ -f "$HOME/windows-roots.pem" ]; then
   cp "$HOME/windows-roots.pem" certs/windows-roots.pem
