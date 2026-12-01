@@ -1,0 +1,1 @@
+ALTER TABLE "attachments" ADD COLUMN "sensitive" boolean DEFAULT true NOT NULL;

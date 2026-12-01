@@ -18,6 +18,8 @@ import { deleteFolder, descendantIds, getFolder, listFolders, loadTree, moveEntr
 import { FOLDER_ICONS, DEFAULT_PORTS, defFor, isItemType } from "@/lib/entities";
 import { appendLink, resolveCredential, setLinkedCredentials } from "@/lib/credentials";
 import { snapshotOf } from "@/lib/store";
+import { forgetOrgFiles, isFavourite } from "@/lib/extras";
+import { adminReset2fa, startChallenge } from "./twofactor-actions";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -67,6 +69,10 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
     return { error: "Incorrect email or password." };
   }
   clearLoginFailures(key);
+  if (user.totpEnabled) {
+    await startChallenge(user.id);
+    redirect("/login/verify");
+  }
   await createSession(user.id);
   await audit(user, "login");
   redirect("/");
@@ -124,6 +130,7 @@ export async function deleteOrgAction(orgId: string, _prev: FormState, form: For
   const { org } = await requireOrg(orgId, "manage");
   if (org.ownerId) return { error: "Personal vaults cannot be deleted." };
   if (str(form, "confirm") !== org.name) return { error: "Type the organization name exactly to confirm." };
+  await forgetOrgFiles(orgId);
   await db.delete(organizations).where(eq(organizations.id, orgId));
   await audit(user, "org.deleted", { detail: org.name });
   revalidatePath("/", "layout");
@@ -228,6 +235,7 @@ export type EntryInfo = {
   // Item entries: their secret fields, and plain fields worth a "Copy" action.
   secrets?: { name: string; label: string; multiline?: boolean }[];
   copies?: { label: string; value: string }[];
+  favourite?: boolean;
 };
 
 // What the right-click menu and the item header can offer. Contains no secrets.
@@ -238,9 +246,10 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
     const canReveal = has(perms, "reveal");
     const entry = await getEntry(kind, orgId, id);
     if (!entry) return { error: "This item no longer exists." };
+    const favourite = await isFavourite(user.id, kind, id);
     if (kind === "items") {
       const fields = defFor(kind, entry.type).fields;
-      return {
+      return { favourite,
         source: "direct", hasPassword: false, hasTotp: false, canReveal,
         username: (entry.username as string | null) ?? undefined,
         secrets: fields.filter((f) => f.kind === "secret" && entry[f.name]).map((f) => ({ name: f.name, label: f.label, multiline: f.multiline })),
@@ -248,7 +257,7 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
       };
     }
     const r = await resolveCredential(user, kind, entry);
-    const info: EntryInfo = {
+    const info: EntryInfo = { favourite,
       source: r.source, problem: r.problem, credentialName: r.credential?.name,
       username: r.credential?.username ?? undefined, hasPassword: Boolean(r.credential?.password), hasTotp: Boolean(r.credential?.totp),
       // A personal vault credential is the user's own; shared credentials need editor access to reveal.
@@ -379,6 +388,7 @@ export async function updateUserAction(userId: string, _prev: FormState, form: F
   const disabled = form.get("disabled") === "on";
   const password = String(form.get("password") ?? "");
   const ssoOnly = form.get("ssoOnly") === "on";
+  const reset2fa = form.get("reset2fa") === "on";
   if (target.id === admin.id && (role !== "admin" || disabled || ssoOnly)) {
     return { error: "You cannot remove your own administrator access, password or account." };
   }
@@ -391,6 +401,11 @@ export async function updateUserAction(userId: string, _prev: FormState, form: F
     patch.passwordHash = await hashPassword(password);
   }
   await db.update(users).set(patch).where(eq(users.id, userId));
+  if (reset2fa && target.totpEnabled) {
+    if (target.id === admin.id) return { error: "Turn off your own two-factor sign-in from your Account page." };
+    await adminReset2fa(userId);
+    await audit(admin, "user.2fa_reset", { detail: target.email });
+  }
   if (disabled || password || ssoOnly) await destroyUserSessions(userId);
   await audit(admin, "user.updated", { detail: `${target.email}: role ${role}${disabled ? ", disabled" : ""}${ssoOnly ? ", password removed" : password ? ", password reset" : ""}` });
   revalidatePath("/admin/users");

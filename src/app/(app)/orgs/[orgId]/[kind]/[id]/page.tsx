@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { ExternalLink, History, Link2, Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -11,6 +11,11 @@ import { fmtDateTime } from "@/lib/format";
 import { getEntry, linkedEntries } from "@/lib/store";
 import { devicesUsing, linkedCredentials } from "@/lib/credentials";
 import { EntryActions } from "@/components/EntryActions";
+import { FavouriteButton } from "@/components/extras/FavouriteButton";
+import { TagEditor } from "@/components/extras/TagEditor";
+import { RelatedItems } from "@/components/extras/RelatedItems";
+import { Attachments } from "@/components/extras/Attachments";
+import { attachmentsOf, isFavourite, recordView, relatedTo, tagSuggestions, tagsOf } from "@/lib/extras";
 import { LiveOtp } from "@/components/LiveOtp";
 import { Markdown } from "@/components/Markdown";
 import { SecretReveal } from "@/components/SecretReveal";
@@ -27,7 +32,7 @@ const isHttpUrl = (v: string) => /^https?:\/\/\S+$/i.test(v);
 export default async function EntryDetail({ params }: { params: Promise<{ orgId: string; kind: string; id: string }> }) {
   const { orgId, kind, id } = await params;
   if (!isKind(kind)) notFound();
-  const { perms } = await requireOrg(orgId);
+  const { perms, user } = await requireOrg(orgId);
   const entry = await getEntry(kind, orgId, id);
   if (!entry) notFound();
   const def = defFor(kind, entry.type);
@@ -42,6 +47,12 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
     ? await Promise.all([linkedCredentials(id), linkedEntries("certificates", orgId, id)])
     : [[], []];
   const usedBy = kind === "credentials" ? await devicesUsing(id) : [];
+  const [tags, suggestions, fav, related, files] = await Promise.all([
+    tagsOf(kind, id), tagSuggestions([orgId]), isFavourite(user.id, kind, id), relatedTo(kind, id), attachmentsOf(kind, id),
+  ]);
+  const uploaderIds = [...new Set(files.map((f) => f.uploadedBy).filter((x): x is string => Boolean(x)))];
+  const uploaders = uploaderIds.length ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, uploaderIds)) : [];
+  await recordView(user.id, orgId, kind, id);
   const info = kind === "assets" || kind === "credentials" || kind === "otp" || kind === "items" ? await entryInfoAction(orgId, kind, id) : null;
   const source = String(entry.credentialSource ?? "none");
 
@@ -71,8 +82,10 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
         <div>
           <FolderCrumbs orgId={orgId} path={folderPath} />
           <h2 style={{ fontSize: 19 }} className="with-icon"><EntryIcon icon={entryIconKey(kind, entry)} size={19} />{entry.name}</h2>
+          <TagEditor orgId={orgId} kind={kind} id={id} initial={tags} suggestions={suggestions} canEdit={canEdit} />
         </div>
         <div className="actions">
+          <FavouriteButton orgId={orgId} kind={kind} id={id} initial={fav} />
           {canEdit ? <Link href={`${base}/edit`} className="btn"><Pencil size={14} />Edit</Link> : null}
           <Link href={`${base}/history`} className="btn"><History size={14} />History</Link>
           {has(perms, "delete") ? (
@@ -171,6 +184,10 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
           ) : <div className="card-body muted">No devices use this credential.</div>}
         </section>
       ) : null}
+
+      <RelatedItems orgId={orgId} kind={kind} id={id} canEdit={canEdit} related={related} />
+      <Attachments orgId={orgId} kind={kind} entityId={id} canUpload={canEdit} canDelete={has(perms, "delete")} canReveal={canReveal}
+        files={files.map((f) => ({ id: f.id, filename: f.filename, size: f.size, sensitive: f.sensitive, createdAt: f.createdAt.toISOString(), uploadedBy: uploaders.find((u) => u.id === f.uploadedBy)?.name ?? null }))} />
 
       <p className="muted small">Version {entry.version}. Last updated {fmtDateTime(entry.updatedAt)}{editor ? ` by ${editor.name}` : ""}.</p>
     </div>

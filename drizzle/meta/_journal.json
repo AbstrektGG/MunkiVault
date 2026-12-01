@@ -71,6 +71,20 @@
       "when": 1796097261624,
       "tag": "0009_procedures",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796098400969,
+      "tag": "0010_entry_extras_2fa",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796098649466,
+      "tag": "0011_attachment_sensitivity",
+      "breakpoints": true
     }
   ]
 }

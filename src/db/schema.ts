@@ -15,6 +15,12 @@ export const users = pgTable("users", {
   disabled: boolean("disabled").notNull().default(false),
   createdAt: ts("created_at").notNull().defaultNow(),
   lastLoginAt: ts("last_login_at"),
+  // Two-factor sign-in for local passwords: encrypted TOTP secret, the last time-step used (so a
+  // code cannot be replayed) and hashed one-time recovery codes.
+  totpSecret: text("totp_secret"),
+  totpEnabled: boolean("totp_enabled").notNull().default(false),
+  totpLastStep: integer("totp_last_step"),
+  recoveryCodes: text("recovery_codes").array().notNull().default([]),
 });
 
 export const sessions = pgTable("sessions", {
@@ -257,3 +263,65 @@ export const changes = pgTable("changes", {
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [index("changes_org_idx").on(t.orgId), index("changes_status_idx").on(t.status), index("changes_start_idx").on(t.scheduledStart)]);
+
+// ---------- Entry extras: tags, favourites, recently used, related items, attachments ----------
+// These refer to an entry of any kind by (kind, entityId); rows are removed when the entry is deleted.
+
+export const entryTags = pgTable("entry_tags", {
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  tag: text("tag").notNull(),
+}, (t) => [primaryKey({ columns: [t.kind, t.entityId, t.tag] }), index("entry_tags_org_tag_idx").on(t.orgId, t.tag)]);
+
+export const favourites = pgTable("favourites", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.kind, t.entityId] })]);
+
+export const recentItems = pgTable("recent_items", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  viewedAt: ts("viewed_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.kind, t.entityId] }), index("recent_items_user_idx").on(t.userId, t.viewedAt)]);
+
+export const relations = pgTable("relations", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  aKind: text("a_kind").notNull(),
+  aId: uuid("a_id").notNull(),
+  bKind: text("b_kind").notNull(),
+  bId: uuid("b_id").notNull(),
+  note: text("note"),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [uniqueIndex("relations_pair_idx").on(t.aKind, t.aId, t.bKind, t.bId), index("relations_a_idx").on(t.aId), index("relations_b_idx").on(t.bId)]);
+
+// Files are stored encrypted on disk (MUNKIVAULT_DATA_DIR); this is their record.
+export const attachments = pgTable("attachments", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  filename: text("filename").notNull(),
+  contentType: text("content_type").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  // Sensitive files (the default) need "Use secrets" to download; others only "View entries".
+  sensitive: boolean("sensitive").notNull().default(true),
+  uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [index("attachments_entity_idx").on(t.entityId), index("attachments_org_idx").on(t.orgId)]);
+
+// Second step of a sign-in with two-factor: the password was right, a code is still needed.
+export const loginChallenges = pgTable("login_challenges", {
+  id: text("id").primaryKey(), // sha256 of the cookie token
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: ts("expires_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+});

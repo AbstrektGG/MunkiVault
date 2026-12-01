@@ -5,12 +5,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown, ChevronRight, ChevronsDownUp, Copy, Eye, ExternalLink, FolderPlus, Globe, KeyRound, MonitorUp, Pencil,
-  Plus, RefreshCw, Search, Timer, User,
+  Plus, RefreshCw, Search, Star, Timer, User,
 } from "lucide-react";
 import { entryInfoAction, loadTreeAction, type EntryInfo } from "@/app/actions";
 import type { OrgTree } from "@/lib/folders";
 import { CATALOG, DEFAULT_FAVOURITES } from "@/lib/entities";
-import { catalogHref, copyPlain, copySecret, openAddEntry, readFavourites, viewSecret, type Target } from "./commands";
+import { catalogHref, copyPlain, copySecret, openAddEntry, readFavourites, toast, viewSecret, type Target } from "./commands";
+import { toggleFavouriteAction } from "@/app/extras-actions";
 import { EntryIcon, FolderIcon, OrgIcon } from "./icons";
 
 type Vault = { id: string; name: string; kind: string; perms: string[] };
@@ -125,7 +126,7 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
 
   // ----- Context menu -----
   const openMenu = async (x: number, y: number, node: TreeNode) => {
-    const needsInfo = node.type === "entry" && (node.kind === "assets" || node.kind === "credentials" || node.kind === "otp" || node.kind === "items");
+    const needsInfo = node.type === "entry";
     setMenu({ x, y, node, info: needsInfo ? "loading" : undefined });
     if (needsInfo) {
       const info = await entryInfoAction(orgId, node.kind, node.id);
@@ -248,6 +249,8 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
         {n.kind === "items" && pending ? <div className="menu-note">Loading...</div> : null}
         {info?.hostname ? <MenuItem icon={<Globe size={15} />} label="Copy host" onClick={() => copyPlain(info.hostname!, "Host")} /> : null}
         <hr />
+        <MenuItem icon={<Star size={15} />} label={info?.favourite ? "Remove from favourites" : "Add to favourites"} disabled={!info}
+          onClick={async () => { const r = await toggleFavouriteAction(orgId, n.kind, n.id); if (r.error) toast(r.error, "error"); else toast(r.favourite ? "Added to favourites" : "Removed from favourites"); }} />
         <MenuItem icon={<Pencil size={15} />} label="Edit properties" disabled={!canEdit} href={`${href}/edit`} />
       </>
     );

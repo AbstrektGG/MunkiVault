@@ -5,6 +5,7 @@ import { assets, certificates, credentials, documents, items, otps, revisions, u
 import { encryptSecret, canonicalOtp, parseOtp } from "./crypto";
 import { defFor, isItemType, type FieldDef, type Kind } from "./entities";
 import { isUuid } from "./access";
+import { forgetEntry } from "./extras";
 
 // The entry tables share the columns in `entry()`; everything else is driven by the field definitions.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -156,6 +157,7 @@ export async function deleteEntry(kind: Kind, existing: Entry, userId: string) {
     await writeRevision(tx, kind, existing.orgId, existing.id, existing.version + 1, "delete", snapshotOf(kind, existing), userId);
     await tx.delete(t).where(eq(t.id, existing.id));
   });
+  await forgetEntry(kind, existing.id);
 }
 
 export async function listRevisions(kind: Kind, orgId: string, entityId: string) {

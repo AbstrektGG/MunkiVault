@@ -5,6 +5,8 @@ import { assets, auditLog, certificates, changes, checklistRuns, credentials, do
 import { and, asc, gte, lte, or } from "drizzle-orm";
 import { CHANGE_STATUSES, changeRef, type ChangeStatus } from "@/lib/procedures";
 import { fmtDateTime } from "@/lib/format";
+import { favouritesFor, recentFor } from "@/lib/extras";
+import { EntryIcon } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
 import { accessibleOrgs } from "@/lib/access";
 import { upcomingExpirations } from "@/lib/expirations";
@@ -38,6 +40,12 @@ export default async function Dashboard() {
         and(inArray(changes.status, ["approved", "in_progress"]), lte(changes.scheduledStart, soon), gte(changes.scheduledStart, new Date(Date.now() - 86_400_000))))))
       .orderBy(asc(changes.scheduledStart)).limit(6),
   ]) : [[], []];
+  const [favs, recent] = await Promise.all([favouritesFor(user.id, ids), recentFor(user.id, ids, 8)]);
+  const refList = (list: typeof favs, empty: string) => list.length ? (
+    <table><tbody>{list.map((r) => (
+      <tr key={`${r.kind}-${r.entityId}`}><td className="primary"><Link href={`/orgs/${r.orgId}/${r.kind}/${r.entityId}`} className="with-icon"><EntryIcon icon={r.icon} />{r.name}</Link></td><td className="muted small">{r.orgName.startsWith("Personal vault") ? "My vault" : r.orgName}</td></tr>
+    ))}</tbody></table>
+  ) : <Empty title={empty} />;
   const stats: [string, number, string][] = [
     ["Organizations", orgs.filter((o) => !o.ownerId).length, "/orgs"], ["Systems", nAssets, "/orgs"], ["Credentials", nCreds, "/orgs"],
     ["Certificates", nCerts, "/expirations"], ["Documents", nDocs, "/orgs"],
@@ -78,6 +86,10 @@ export default async function Dashboard() {
               </table></div>
             ) : <Empty title="Nothing expires in the next 60 days" />}
           </section>
+          <div className="grid-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
+            <section className="card"><div className="card-head"><h2>Favourites</h2></div>{refList(favs, "Star an entry to keep it here")}</section>
+            <section className="card"><div className="card-head"><h2>Recently used</h2></div>{refList(recent, "Entries you open appear here")}</section>
+          </div>
           <div className="grid-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
             <section className="card">
               <div className="card-head"><h2>My checklists</h2><Link href="/checklists?status=open&mine=1" className="small">View all</Link></div>

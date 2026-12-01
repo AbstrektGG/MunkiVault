@@ -1,0 +1,47 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { attachments } from "@/db/schema";
+import { audit, isUuid, requireOrg } from "@/lib/access";
+import { readStoredFile, removeStoredFile } from "@/lib/extras";
+import { sameOrigin } from "@/lib/request";
+
+export const dynamic = "force-dynamic";
+
+async function load(attachmentId: string) {
+  if (!isUuid(attachmentId)) return null;
+  const [a] = await db.select().from(attachments).where(eq(attachments.id, attachmentId)).limit(1);
+  return a ?? null;
+}
+
+// Download. Files marked as containing secrets need "Use secrets"; others need "View entries".
+// Always sent as a download, never displayed inline, so an uploaded HTML or SVG file cannot run.
+export async function GET(_req: NextRequest, { params }: { params: Promise<{ attachmentId: string }> }) {
+  const a = await load((await params).attachmentId);
+  if (!a) return new NextResponse("Not found", { status: 404 });
+  let user;
+  try { ({ user } = await requireOrg(a.orgId, a.sensitive ? "reveal" : "view")); } catch { return new NextResponse("You do not have permission to download this file.", { status: 403 }); }
+  let data: Buffer;
+  try { data = await readStoredFile(a.id); } catch { return new NextResponse("The file is missing or damaged.", { status: 410 }); }
+  await audit(user, "attachment.downloaded", { orgId: a.orgId, entityType: a.kind, entityId: a.entityId, detail: a.filename });
+  return new NextResponse(new Uint8Array(data), {
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": `attachment; filename="${a.filename.replace(/[^\x20-\x7e]|"/g, "_")}"; filename*=UTF-8''${encodeURIComponent(a.filename)}`,
+      "Content-Length": String(data.length),
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ attachmentId: string }> }) {
+  if (!sameOrigin(req)) return NextResponse.json({ error: "Cross-site request refused." }, { status: 403 });
+  const a = await load((await params).attachmentId);
+  if (!a) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  let user;
+  try { ({ user } = await requireOrg(a.orgId, "delete")); } catch { return NextResponse.json({ error: "You do not have permission to delete files here." }, { status: 403 }); }
+  await db.delete(attachments).where(eq(attachments.id, a.id));
+  await removeStoredFile(a.id);
+  await audit(user, "attachment.deleted", { orgId: a.orgId, entityType: a.kind, entityId: a.entityId, detail: a.filename });
+  return NextResponse.json({ ok: true });
+}

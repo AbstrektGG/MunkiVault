@@ -28,6 +28,11 @@ single sign-on.
 | Password generator | Password (length, character sets, skip misread characters, never repeat, also include, never use), Passphrase (2,048-word list, separator, capitalisation, digits and symbol on the end) and Readable (two words, symbol and number, for temporary passwords). Strength in bits with a time-to-guess estimate, up to 20 at once with copy all, and settings remembered per browser. Runs in the browser; also on every credential form |
 | Version history | Every save is a version. Field level changes, line diffs for Markdown, one click restore |
 | Access control | Per organization, grant a role to a person or to a group. Roles are sets of permissions: View entries, Use secrets (view and copy passwords, keys and one-time codes), Create and edit, Delete, Manage access. Built-in roles: Viewer, Viewer + secrets, Editor, Manager; administrators can add custom roles such as "Edit without secrets". Someone in several groups gets everything those grants allow together, and each organization's Access tab shows exactly who can do what and through which grant |
+| Password health | Weak (with the reason), reused, old and expired passwords across every vault you can use secrets in. Passwords are compared in memory and never shown |
+| Tags, favourites, recently used | Tag any entry and search with `#tag`; star entries (or right-click) to keep them on the dashboard with the entries you opened most recently |
+| Related items | Link any entry to any other in the same organization, with an optional note; shown on both |
+| Files | Attach files to any entry (up to 25 MB each), encrypted on disk with a key derived from MUNKIVAULT_MASTER_KEY. Files marked "contains secrets" need Use secrets to download; every download is audited; files always download, never open in the browser |
+| Two-factor sign-in | Authenticator-app codes for local passwords, with ten one-time recovery codes, replay protection and an admin reset. Set MUNKIVAULT_REQUIRE_2FA=true to make it compulsory for everyone with a password |
 | Checklists | Reusable templates for repeatable work (new starters, patching, firewall changes). Start one for an organization, assign it with a due date and a related system, tick steps (recorded with who and when), comment, add one-off steps, complete when every step is done |
 | Change register | Changes per organization with a CHG number, category (standard, normal, emergency), risk, affected systems, schedule, plan, rollback and outcome. Submit, approve or reject (needs Manage access, never your own change), start, complete, fail or roll back. Editing an approved plan sends it back for approval; standard changes are pre-approved. Every step is on the change's timeline |
 | Groups | Administrators create groups (for example Helpdesk, Network team) and add people; changing someone's groups changes their access everywhere at once |
@@ -113,6 +118,9 @@ Notes:
 | `MUNKIVAULT_MASTER_KEY` | 32 random bytes, base64. Encrypts every stored secret |
 | `APP_URL` | Public base URL. Used for SSO redirects and secure cookies |
 | `SESSION_HOURS` | Session lifetime, default 12 |
+| `MUNKIVAULT_REQUIRE_2FA` | `true` makes two-factor sign-in compulsory for accounts with a local password |
+| `MUNKIVAULT_DATA_DIR` | Where encrypted attachments are stored (default `./data`; `/app/data` in Docker, on its own volume) |
+| `TZ` | Timezone for displayed times, for example `Australia/Sydney` (set automatically by the Docker scripts) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Enables single sign-on when set |
 | `OIDC_NAME` | Label on the sign-in button |
 | `OIDC_ALLOWED_DOMAINS` | Comma separated email domains allowed through SSO. Empty allows any |

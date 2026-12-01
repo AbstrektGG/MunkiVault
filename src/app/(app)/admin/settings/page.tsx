@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { masterKeyConfigured } from "@/lib/crypto";
 import { ssoSettings } from "@/lib/oidc";
+import { required2fa } from "@/lib/twofactor";
 import { CopyButton } from "@/components/ui";
 import { PageHead } from "@/components/server";
 
@@ -42,6 +43,15 @@ export default async function SettingsPage() {
           <span className={`badge ${keyOk ? "badge-ok" : "badge-expired"}`}>{keyOk ? "Key loaded" : "Key missing"}</span>
         </div>
         <p>Passwords and one-time password seeds are encrypted with AES-256-GCM using MUNKIVAULT_MASTER_KEY before they are written to the database. Back the key up separately from the database: without it, stored secrets cannot be recovered.</p>
+      </section>
+      <section className="card card-body">
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+          <h2>Two-factor sign-in</h2>
+          <span className={`badge ${required2fa() ? "badge-ok" : ""}`}>{required2fa() ? "Required" : "Optional"}</span>
+        </div>
+        <p>People with a local password can turn on authenticator-app codes from their Account page. {required2fa()
+          ? "Because MUNKIVAULT_REQUIRE_2FA is true, anyone with a password must set it up before they can use MunkiVault."
+          : "Set MUNKIVAULT_REQUIRE_2FA=true to make it compulsory."} Single sign-on accounts are not affected; enforce MFA at your identity provider.</p>
       </section>
       <section className="card card-body">
         <h2 style={{ marginBottom: 12 }}>Sessions</h2>

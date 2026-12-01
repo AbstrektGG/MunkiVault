@@ -5,8 +5,8 @@ import { MessageSquare } from "lucide-react";
 import type { ChecklistRunStep } from "@/db/schema";
 import { updateStepAction } from "@/app/procedures-actions";
 import { toast } from "../commands";
+import { LocalTime } from "../LocalTime";
 
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 
 export function RunSteps({ runId, initial, canEdit }: { runId: string; initial: ChecklistRunStep[]; canEdit: boolean }) {
   const [steps, setSteps] = useState(initial);
@@ -34,7 +34,7 @@ export function RunSteps({ runId, initial, canEdit }: { runId: string; initial: 
               <span className="step-text">{s.text}</span>
             </label>
             {s.notes ? <div className="muted small step-detail">{s.notes}</div> : null}
-            {s.done && s.doneByName ? <div className="muted small step-detail">Done by {s.doneByName}, {when(s.doneAt)}</div> : null}
+            {s.done && s.doneByName ? <div className="muted small step-detail">Done by {s.doneByName}{s.doneAt ? <>, <LocalTime iso={s.doneAt} /></> : null}</div> : null}
             {editing === s.id ? (
               <form className="step-detail row" onSubmit={(e) => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get("comment") ?? ""); setEditing(null); void patch(s, { comment: v }); }}>
                 <input name="comment" type="text" defaultValue={s.comment ?? ""} autoFocus maxLength={2000} placeholder="Comment" style={{ flex: 1 }} aria-label="Comment" />

@@ -142,3 +142,12 @@ test("otpauth links are parsed and validated", () => {
   assert.equal(a.next, b.code);
   assert.ok(a.remaining >= 1 && a.remaining <= 30);
 });
+
+test("password health rules", async () => {
+  const { checkPassword } = await import("../src/lib/password-health");
+  for (const weak of ["Password1", "password!", "Summer2024!", "Winter-25", "qwerty123", "abc", "Tr0ub4dor", "aaaaaaaaaaaaaaaaaa", "Admin123", "letmein"]) {
+    assert.equal(checkPassword(weak).weak, true, weak);
+  }
+  for (const ok of ["correct-horse-battery-staple", "k7#Rq2!vLp9@Xz4m", "Veeam-Backup-Tango-41"]) assert.equal(checkPassword(ok).weak, false, ok);
+  assert.match(checkPassword("Summer2024!").reason!, /season/);
+});

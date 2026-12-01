@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { and, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { assets, certificates, credentials, documents, items, otps } from "@/db/schema";
+import { assets, certificates, credentials, documents, entryTags, items, otps } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { accessibleOrgs } from "@/lib/access";
-import { ENTITIES, ITEM_TYPES, type Kind } from "@/lib/entities";
+import { ENTITIES, ITEM_TYPES, isKind, type Kind } from "@/lib/entities";
+import { labelRefs, normaliseTag } from "@/lib/extras";
 import { Empty, PageHead } from "@/components/server";
 
 export const metadata = { title: "Search" };
@@ -17,7 +18,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const orgName = new Map(orgs.map((o) => [o.id, o.name]));
   type Hit = { kind: Kind; id: string; orgId: string; name: string; extra: string | null };
   let hits: Hit[] = [];
-  if (q.length >= 2 && ids.length) {
+  const tagQuery = q.startsWith("#") ? normaliseTag(q) : "";
+  if (tagQuery && ids.length) {
+    const rows = await db.select({ kind: entryTags.kind, entityId: entryTags.entityId }).from(entryTags).where(and(inArray(entryTags.orgId, ids), eq(entryTags.tag, tagQuery))).limit(200);
+    const labelled = await labelRefs(rows);
+    hits = labelled.filter((l) => isKind(l.kind)).map((l) => ({ kind: l.kind as Kind, id: l.entityId, orgId: l.orgId, name: l.name, extra: `#${tagQuery}` }));
+  } else if (q.length >= 2 && ids.length) {
     const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
     const any = (...cols: Parameters<typeof ilike>[0][]) => or(...cols.map((c) => ilike(c, like))) as SQL;
     const [a, c, s, d, o, it] = await Promise.all([
@@ -41,7 +47,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <div className="stack">
       <PageHead title={q ? `Results for "${q}"` : "Search"} />
-      {q.length < 2 ? <p className="muted">Type at least two characters in the search box above. Secrets are never searched.</p> : null}
+      {q.length < 2 ? <p className="muted">Type at least two characters in the search box above, or #tag to find tagged entries. Secrets are never searched.</p> : null}
       {matchedOrgs.length ? (
         <section className="card"><div className="card-head"><h2>Organizations</h2></div>
           <table><tbody>{matchedOrgs.map((o) => <tr key={o.id}><td className="primary"><Link href={`/orgs/${o.id}`}>{o.name}</Link></td></tr>)}</tbody></table>

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { Search } from "lucide-react";
 import { requireUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { needs2faSetup } from "@/lib/twofactor";
 import { accessibleOrgs, permsForOrgs } from "@/lib/access";
 import { ensurePersonalVault } from "@/lib/vault";
 import { AppNav } from "@/components/AppNav";
@@ -13,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
+  if (needs2faSetup(user)) redirect("/setup-2fa");
   const vault = await ensurePersonalVault(user);
   const orgs = await accessibleOrgs(user);
   const perms = await permsForOrgs(user, orgs);
