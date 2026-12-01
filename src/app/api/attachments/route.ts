@@ -7,11 +7,14 @@ import { isKind } from "@/lib/entities";
 import { getEntry } from "@/lib/store";
 import { MAX_ATTACHMENT_BYTES, removeStoredFile, storeFile } from "@/lib/extras";
 import { sameOrigin } from "@/lib/request";
+import { DEMO_REFUSAL, isDemo } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
 // Upload one file to an entry. Needs "Create and edit" on the entry's organization.
 export async function POST(req: NextRequest) {
+  // Nobody may upload files to the shared demo (lib/demo.ts).
+  if (isDemo()) return NextResponse.json({ error: DEMO_REFUSAL }, { status: 403 });
   if (!sameOrigin(req)) return NextResponse.json({ error: "Cross-site request refused." }, { status: 403 });
   const form = await req.formData();
   const orgId = String(form.get("orgId") ?? ""), kind = String(form.get("kind") ?? ""), entityId = String(form.get("entityId") ?? "");

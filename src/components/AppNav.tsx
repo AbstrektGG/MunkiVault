@@ -10,6 +10,7 @@ import {
 import { logoutAction } from "@/app/actions";
 import { Logo } from "./Logo";
 import { ThemeSwitch } from "./ThemeSwitch";
+import { COOKIE_PATH } from "@/lib/base-path";
 
 function Item({ href, icon, label, exact, collapsed }: { href: string; icon: ReactNode; label: string; exact?: boolean; collapsed: boolean }) {
   const path = usePathname();
@@ -36,7 +37,7 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const toggle = () => {
     setCollapsed(!collapsed);
-    document.cookie = `mv_sidebar=${!collapsed ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
+    document.cookie = `mv_sidebar=${!collapsed ? "collapsed" : "open"}; path=${COOKIE_PATH}; max-age=31536000; samesite=lax`;
   };
   return (
     <aside className={`sidebar${collapsed ? " collapsed" : ""}`} aria-label="Application menu">

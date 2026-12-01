@@ -21,6 +21,8 @@ import { appendLink, resolveCredential, setLinkedCredentials } from "@/lib/crede
 import { snapshotOf } from "@/lib/store";
 import { forgetOrgFiles, isFavourite } from "@/lib/extras";
 import { adminReset2fa, startChallenge } from "./twofactor-actions";
+import { withBase } from "@/lib/base-path";
+import { blockInDemo, DEMO_REFUSAL, demoUser, isDemo } from "@/lib/demo";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -36,6 +38,7 @@ function kindOrThrow(kind: string): Kind {
 // ---------- Authentication ----------
 
 export async function setupAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   if (await hasAnyUser()) redirect("/login");
   const email = str(form, "email").toLowerCase();
   const name = str(form, "name");
@@ -53,6 +56,14 @@ export async function setupAction(_prev: FormState, form: FormData): Promise<For
   if (!id) redirect("/login");
   await audit({ id, email }, "user.setup");
   await createSession(id);
+  redirect("/");
+}
+
+// The demo's only way in: one click, as the shared demo administrator (lib/demo.ts).
+export async function demoLoginAction() {
+  if (!isDemo()) redirect("/login");
+  const user = await demoUser();
+  await createSession(user.id);
   redirect("/");
 }
 
@@ -87,6 +98,7 @@ export async function logoutAction() {
 }
 
 export async function changePasswordAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const user = await requireUser();
   const next = String(form.get("next") ?? "");
   if (user.passwordHash && !(await verifyPassword(String(form.get("current") ?? ""), user.passwordHash))) {
@@ -271,7 +283,7 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
       info.hostname = host || undefined;
       if (host && protocol !== "none") {
         const port = Number(entry.port) || DEFAULT_PORTS[protocol];
-        info.connect = { protocol, href: protocol === "rdp" ? `/orgs/${orgId}/assets/${id}/rdp` : `${protocol}://${host}${port === DEFAULT_PORTS[protocol] ? "" : `:${port}`}` };
+        info.connect = { protocol, href: protocol === "rdp" ? withBase(`/orgs/${orgId}/assets/${id}/rdp`) : `${protocol}://${host}${port === DEFAULT_PORTS[protocol] ? "" : `:${port}`}` };
       }
     }
     return info;
@@ -332,6 +344,7 @@ export async function revealSecretAction(orgId: string, id: string, field: strin
 }
 
 export async function fetchCertAction(orgId: string, host: string, port: number): Promise<{ cert?: FetchedCert; error?: string }> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     await requireOrg(orgId, "edit");
     return { cert: await fetchCertificate(host.trim(), port || 443) };
@@ -342,6 +355,7 @@ export async function fetchCertAction(orgId: string, host: string, port: number)
 }
 
 export async function recheckCertAction(orgId: string, id: string, _prev: FormState): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const { user } = await requireOrg(orgId, "edit");
     const existing = await getEntry("certificates", orgId, id);
@@ -362,6 +376,7 @@ export async function recheckCertAction(orgId: string, id: string, _prev: FormSt
 // ---------- User administration ----------
 
 export async function createUserAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   const email = str(form, "email").toLowerCase();
   const name = str(form, "name");
@@ -382,6 +397,7 @@ export async function createUserAction(_prev: FormState, form: FormData): Promis
 }
 
 export async function updateUserAction(userId: string, _prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   if (!isUuid(userId)) return { error: "Unknown user." };
   const [target] = await db.select().from(users).where(eq(users.id, userId)).limit(1);

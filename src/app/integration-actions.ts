@@ -12,6 +12,7 @@ import { listApps, runSync } from "@/lib/entra";
 import { broadcast, sendDigest, type Channel } from "@/lib/notify";
 import { decryptSetting, encryptForSettings, entraConnections, notifySettings, readSetting, writeSetting } from "@/lib/settings";
 import type { FormState } from "./actions";
+import { blockInDemo, DEMO_REFUSAL, isDemo } from "@/lib/demo";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const fail = (err: unknown): FormState => ({ error: err instanceof Error ? err.message : "Something went wrong." });
@@ -29,6 +30,7 @@ function webhook(form: FormData, key: string, stored: unknown): string {
 // ---------- Alerts ----------
 
 export async function saveAlertsAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const prev = (await readSetting<Record<string, unknown>>("notifications")) ?? {};
@@ -61,6 +63,7 @@ export async function saveAlertsAction(_prev: FormState, form: FormData): Promis
 }
 
 export async function testAlertAction(channel: Channel, _prev: FormState, _form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const s = await notifySettings();
@@ -75,6 +78,7 @@ export async function testAlertAction(channel: Channel, _prev: FormState, _form:
 }
 
 export async function sendDigestNowAction(_prev: FormState, _form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const r = await sendDigest();
@@ -92,6 +96,7 @@ const runText = (r: BreachRun) => r.error && !r.checked ? r.error
   : `Checked ${r.checked} password${r.checked === 1 ? "" : "s"}: ${r.breached} found in breaches.${r.skipped ? ` ${r.skipped} were already checked.` : ""}${r.failed ? ` ${r.failed} could not be checked${r.error ? ` (${r.error})` : ""}.` : ""}`;
 
 export async function saveBreachAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   const enabled = form.get("enabled") === "on";
   await writeSetting("breach", { enabled }, admin.id);
@@ -101,6 +106,7 @@ export async function saveBreachAction(_prev: FormState, form: FormData): Promis
 }
 
 export async function checkAllBreachesAction(_prev: FormState, _form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const r = await checkBreaches(undefined, true);
@@ -112,6 +118,7 @@ export async function checkAllBreachesAction(_prev: FormState, _form: FormData):
 
 // For anyone on the Password health page: checks only vaults where they can use secrets.
 export async function checkMyBreachesAction(orgId: string, _prev: FormState, _form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const user = await requireUser();
     const orgs = await accessibleOrgs(user);
@@ -147,6 +154,7 @@ async function saveConnections(list: Awaited<ReturnType<typeof entraConnections>
 }
 
 export async function saveEntraAction(id: string | null, _prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const all = await entraConnections();
@@ -162,6 +170,7 @@ export async function saveEntraAction(id: string | null, _prev: FormState, form:
 }
 
 export async function testEntraAction(_prev: FormState, form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     await requireAdmin();
     const id = str(form, "id");
@@ -174,6 +183,7 @@ export async function testEntraAction(_prev: FormState, form: FormData): Promise
 }
 
 export async function syncEntraAction(id: string, _prev: FormState, _form: FormData): Promise<FormState> {
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const r = await runSync(id);
@@ -184,6 +194,7 @@ export async function syncEntraAction(id: string, _prev: FormState, _form: FormD
 }
 
 export async function deleteEntraAction(id: string) {
+  blockInDemo(); // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   const all = await entraConnections();
   const c = all.find((x) => x.id === id);

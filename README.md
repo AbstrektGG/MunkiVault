@@ -76,6 +76,28 @@ Every 6 hours MunkiVault asks the Munki download server for the current release
 Licence and updates shows the command to run (see [Updating an existing install](#updating-an-existing-install)).
 MunkiVault never installs anything by itself. Set `MUNKIVAULT_UPDATE_CHECK=off` to stop checking.
 
+## The demo
+
+`MUNKIVAULT_DEMO=on` turns an install into a demo: one sample vault with two made-up customers,
+entered with one click as a shared demo administrator, and wiped and filled again every hour
+(`MUNKIVAULT_DEMO_RESET_MINUTES`). It has no licence, makes no outside connections, keeps no IP
+addresses, and refuses uploads, alerts, single sign-on, breach checks, Entra ID, account, password and
+two-factor changes (`src/lib/demo.ts`).
+
+It is private. `src/middleware.ts` answers only requests carrying `MUNKIVAULT_DEMO_GATE_SECRET`, and
+only the MunkiSee app server holds that secret: it serves the demo at `app.munkiwho.com/vault/` to the
+tenants on its `MUNKIVAULT_DEMO_TENANTS` list, while signed in (MunkiSee: `api/src/services/vaultDemo.js`).
+MunkiWho's sidebar shows a MunkiVault demo link to those tenants only.
+
+To run it on the shared server, from this repository:
+
+```bash
+./scripts/demo-setup.sh
+```
+
+It builds the demo under `/vault` (`MUNKIVAULT_BASE_PATH`), joins the `munkisee-edge` network with no
+published port, and prints the three settings to add to the MunkiSee app's `.env`.
+
 ## Running with npm (development)
 
 Requires Node 22 and PostgreSQL 14 or newer.

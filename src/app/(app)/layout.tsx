@@ -12,6 +12,7 @@ import { Overlays } from "@/components/Overlays";
 import { AddEntryPicker } from "@/components/AddEntryPicker";
 import { IconPicker } from "@/components/IconPicker";
 import { LicenceNotice } from "@/components/LicenceNotice";
+import { withBase } from "@/lib/base-path";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <div className="main">
         <LicenceNotice isAdmin={user.role === "admin"} />
         <header className="topbar">
-          <form action="/search" className="search" role="search">
+          <form action={withBase("/search")} className="search" role="search">
             <Search size={15} />
             <input type="search" name="q" placeholder="Search systems, credentials, certificates, documents" aria-label="Search" />
           </form>

@@ -5,6 +5,7 @@ import { digestDue, markDigest, sendDigest } from "./notify";
 import { breachSettings, entraConnections, readSetting, writeSetting } from "./settings";
 import { checkLicence, licenceCheckDue } from "./licence";
 import { checkForUpdates, updateCheckDue } from "./updates";
+import { demoResetDue, isDemo, resetDemo } from "./demo";
 
 // Background work, run inside the app process every few minutes: the licence check-in (every 12 hours),
 // the update check (every 6 hours), the daily alert summary, the daily breached-password check and the
@@ -17,6 +18,12 @@ export async function runDueJobs(now = new Date()) {
   if (running) return;
   running = true;
   try {
+    // The demo runs one job: wiping the vault and filling it again on the hour. Alerts,
+    // breach checks, Entra ID sync, licence and update checks would all reach outside it.
+    if (isDemo()) {
+      if (await demoResetDue(now.getTime())) await resetDemo();
+      return;
+    }
     // First, and on their own: neither should wait behind, or be stopped by, a slow sync.
     if (await licenceCheckDue(now.getTime())) {
       const l = await checkLicence();
@@ -54,6 +61,6 @@ export function startJobs() {
   const g = globalThis as { __munkiJobs?: boolean };
   if (g.__munkiJobs) return;
   g.__munkiJobs = true;
-  setTimeout(() => void runDueJobs(), 20_000);
+  setTimeout(() => void runDueJobs(), isDemo() ? 2_000 : 20_000);
   setInterval(() => void runDueJobs(), EVERY).unref();
 }

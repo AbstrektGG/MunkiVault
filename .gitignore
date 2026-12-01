@@ -8,3 +8,5 @@ backups/
 certs/*
 !certs/.gitkeep
 data/
+.env.*
+!.env.example
