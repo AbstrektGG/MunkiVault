@@ -7,7 +7,8 @@ process.env.MUNKIVAULT_MASTER_KEY = randomBytes(32).toString("base64");
 import { base32Encode, canonicalOtp, decryptSecret, encryptSecret, hashPassword, otpCode, parseOtp, totp, verifyPassword } from "../src/lib/crypto";
 import { diffLines } from "../src/lib/diff";
 import { daysUntil, urgency } from "../src/lib/format";
-import { DEFAULT_OPTIONS, charsets, generatePassword } from "../src/lib/password";
+import { DEFAULT_SETTINGS, MISREAD, READABLE_SYMBOLS, SETS, entropyBits, generate, generateMany, pool, strength, type GeneratorSettings } from "../src/lib/password";
+import { READABLE_WORDS, WORDS } from "../src/lib/wordlist";
 
 test("secrets round-trip and ciphertext is unique per write", () => {
   const a = encryptSecret("correct horse");
@@ -52,15 +53,56 @@ test("line diff reports additions and removals", () => {
   assert.deepEqual(diffLines("", "x"), [{ op: "add", text: "x" }]);
 });
 
-test("generated passwords honour the options", () => {
-  for (let i = 0; i < 200; i++) {
-    const pw = generatePassword({ ...DEFAULT_OPTIONS, length: 16 });
+const withPw = (p: Partial<GeneratorSettings["password"]>): GeneratorSettings => ({ ...DEFAULT_SETTINGS, kind: "password", password: { ...DEFAULT_SETTINGS.password, ...p } });
+
+test("passwords honour length, character sets, misread and exclusions", () => {
+  for (let i = 0; i < 300; i++) {
+    const pw = generate(withPw({ length: 16 }));
     assert.equal(pw.length, 16);
-    assert.ok(!/[Il1O0o|]/.test(pw));
-    for (const set of charsets(DEFAULT_OPTIONS)) assert.ok([...pw].some((ch) => set.includes(ch)));
+    assert.ok(![...pw].some((c) => MISREAD.includes(c)), pw);
+    for (const set of pool(withPw({}).password).required) assert.ok([...pw].some((c) => set.includes(c)), pw);
   }
-  assert.match(generatePassword({ ...DEFAULT_OPTIONS, lower: false, upper: false, symbols: false, length: 12 }), /^\d{12}$/);
-  assert.equal(generatePassword({ ...DEFAULT_OPTIONS, lower: false, upper: false, symbols: false, digits: false }), "");
+  assert.match(generate(withPw({ lower: false, upper: false, symbols: false, length: 12, skipMisread: false })), /^\d{12}$/);
+  assert.equal(generate(withPw({ lower: false, upper: false, symbols: false, digits: false })), "");
+  // "Never use" wins over "also include"; "also include" adds characters that are allowed, not required.
+  const s = withPw({ lower: false, upper: false, digits: true, symbols: false, skipMisread: false, include: "xy", exclude: "y0", length: 40 });
+  const seen = new Set(generateMany({ ...s, count: 50 }).join(""));
+  assert.ok(seen.has("x") && !seen.has("y") && !seen.has("0"));
+});
+
+test("never repeat caps the length and repeats nothing", () => {
+  const s = withPw({ lower: false, upper: false, symbols: false, digits: true, noRepeat: true, skipMisread: false, length: 30 });
+  for (let i = 0; i < 50; i++) { const pw = generate(s); assert.equal(pw.length, 10); assert.equal(new Set(pw).size, 10); }
+});
+
+test("passphrases and readable passwords follow their rules", () => {
+  const pp: GeneratorSettings = { ...DEFAULT_SETTINGS, kind: "passphrase", passphrase: { words: 5, separator: ".", caps: "title", digits: 2, symbol: true } };
+  for (let i = 0; i < 100; i++) {
+    const v = generate(pp);
+    const m = v.match(/^((?:[A-Z][a-z]+\.){4}[A-Z][a-z]+)(\d{2})([!@#$%&*?])$/);
+    assert.ok(m, v);
+    for (const w of m![1].split(".")) assert.ok(WORDS.includes(w.toLowerCase()), w);
+  }
+  for (let i = 0; i < 200; i++) {
+    const v = generate({ ...DEFAULT_SETTINGS, kind: "readable" });
+    assert.ok(/[A-Z]/.test(v) && /\d/.test(v) && [...READABLE_SYMBOLS].some((c) => v.includes(c)), v);
+    const words = v.replace(/[^A-Za-z]+/g, " ").trim().toLowerCase();
+    assert.ok(words.length >= 8, v);
+  }
+  assert.equal(generateMany({ ...DEFAULT_SETTINGS, count: 7 }).length, 7);
+});
+
+test("entropy and strength", () => {
+  assert.equal(entropyBits({ ...DEFAULT_SETTINGS, kind: "passphrase", passphrase: { ...DEFAULT_SETTINGS.passphrase, words: 6 } }), 66);
+  const size = pool(withPw({}).password).all.length;
+  assert.ok(Math.abs(entropyBits(withPw({ length: 20 })) - 20 * Math.log2(size)) < 1e-9);
+  const readable = entropyBits({ ...DEFAULT_SETTINGS, kind: "readable" });
+  assert.ok(readable > 34 && readable < 37, String(readable));
+  assert.equal(READABLE_WORDS.length, 800); assert.equal(WORDS.length, 2048);
+  assert.equal(strength(30).label, "Weak"); assert.equal(strength(30).crack, "Guessed instantly.");
+  assert.equal(strength(66).label, "Strong"); assert.equal(strength(110).label, "Very strong");
+  assert.match(strength(110).crack, /universe/);
+  assert.equal(SETS.symbols.includes(" "), false);
 });
 
 test("expiry urgency thresholds", () => {

@@ -25,7 +25,7 @@ single sign-on.
 | Certificates | Fetch a live certificate from any host and port, track expiry, re-check on demand |
 | Expirations | Certificates, passwords and warranties that are expired or due, across all organizations |
 | Documents | Markdown editor with toolbar, split preview and sanitised rendering |
-| Password generator | Runs in the browser, available standalone and on every credential form |
+| Password generator | Password (length, character sets, skip misread characters, never repeat, also include, never use), Passphrase (2,048-word list, separator, capitalisation, digits and symbol on the end) and Readable (two words, symbol and number, for temporary passwords). Strength in bits with a time-to-guess estimate, up to 20 at once with copy all, and settings remembered per browser. Runs in the browser; also on every credential form |
 | Version history | Every save is a version. Field level changes, line diffs for Markdown, one click restore |
 | Access control | Per organization, grant a role to a person or to a group. Roles are sets of permissions: View entries, Use secrets (view and copy passwords, keys and one-time codes), Create and edit, Delete, Manage access. Built-in roles: Viewer, Viewer + secrets, Editor, Manager; administrators can add custom roles such as "Edit without secrets". Someone in several groups gets everything those grants allow together, and each organization's Access tab shows exactly who can do what and through which grant |
 | Checklists | Reusable templates for repeatable work (new starters, patching, firewall changes). Start one for an organization, assign it with a due date and a related system, tick steps (recorded with who and when), comment, add one-off steps, complete when every step is done |
