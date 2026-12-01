@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -7,7 +8,6 @@ import { requireAdmin } from "@/lib/auth";
 import { isUuid } from "@/lib/access";
 import { RoleForm } from "@/components/RoleForm";
 import { ConfirmButton } from "@/components/ui";
-import { PageHead } from "@/components/server";
 
 export default async function RolePage({ params }: { params: Promise<{ roleId: string }> }) {
   await requireAdmin();
@@ -18,7 +18,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
   const uses = await db.$count(grants, eq(grants.roleId, roleId));
   return (
     <div className="stack" style={{ maxWidth: 820 }}>
-      <PageHead title={role.name} crumbs={[["Roles", "/admin/roles"]]} />
+      <div><div className="crumbs"><Link href="/admin/roles">Roles</Link></div><h2 style={{ fontSize: 19 }}>{role.name}</h2></div>
       <RoleForm role={role} />
       <section className="card card-body">
         <h2>Delete role</h2>

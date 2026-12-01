@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  Building2, CalendarClock, KeyRound, LayoutDashboard, LockKeyhole, LogOut, PanelLeftClose, PanelLeftOpen, ScrollText,
-  Settings, ShieldCheck, Timer, UserCog, Users, UsersRound, ListChecks, ClipboardList, HeartPulse,
+  Building2, CalendarClock, KeyRound, LayoutDashboard, LockKeyhole, LogOut, PanelLeftClose, PanelLeftOpen,
+  Settings, Timer, UserCog, ListChecks, ClipboardList, HeartPulse,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { Logo } from "./Logo";
@@ -67,11 +67,7 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
         </Section>
         {user.isAdmin ? (
           <Section title="Administration" collapsed={collapsed}>
-            <Item href="/admin/users" icon={<Users size={16} />} label="Users" collapsed={collapsed} />
-            <Item href="/admin/groups" icon={<UsersRound size={16} />} label="Groups" collapsed={collapsed} />
-            <Item href="/admin/roles" icon={<ShieldCheck size={16} />} label="Roles" collapsed={collapsed} />
-            <Item href="/admin/audit" icon={<ScrollText size={16} />} label="Audit log" collapsed={collapsed} />
-            <Item href="/admin/settings" icon={<Settings size={16} />} label="Settings" collapsed={collapsed} />
+            <Item href="/admin" icon={<Settings size={16} />} label="Settings" collapsed={collapsed} />
           </Section>
         ) : null}
       </div>

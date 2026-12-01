@@ -1,26 +1,24 @@
 import "server-only";
 import * as oidc from "openid-client";
+import { ssoConfig } from "./settings";
 
-export type SsoSettings = { issuer: string; clientId: string; name: string; redirectUri: string; allowedDomains: string[]; autoProvision: boolean };
+export type SsoSettings = { issuer: string; clientId: string; clientSecret: string; name: string; redirectUri: string; allowedDomains: string[]; autoProvision: boolean };
 
-export function ssoSettings(): SsoSettings | null {
-  const issuer = process.env.OIDC_ISSUER?.trim();
-  const clientId = process.env.OIDC_CLIENT_ID?.trim();
-  if (!issuer || !clientId) return null;
-  return {
-    issuer, clientId,
-    name: process.env.OIDC_NAME?.trim() || "Single sign-on",
-    redirectUri: `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/api/auth/sso/callback`,
-    allowedDomains: (process.env.OIDC_ALLOWED_DOMAINS ?? "").split(",").map((d) => d.trim().toLowerCase()).filter(Boolean),
-    autoProvision: process.env.OIDC_AUTO_PROVISION !== "false",
-  };
+export const redirectUri = () => `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}/api/auth/sso/callback`;
+
+// Single sign-on settings in use, or null when it is off. Configured on the admin Settings page,
+// or with the OIDC_* environment variables.
+export async function ssoSettings(): Promise<SsoSettings | null> {
+  const c = await ssoConfig();
+  if (!c.enabled || !c.issuer || !c.clientId) return null;
+  return { issuer: c.issuer, clientId: c.clientId, clientSecret: c.clientSecret, name: c.name, redirectUri: redirectUri(), allowedDomains: c.allowedDomains, autoProvision: c.autoProvision };
 }
 
 let cached: { key: string; config: oidc.Configuration } | undefined;
 
 async function configuration(settings: SsoSettings): Promise<oidc.Configuration> {
-  const secret = process.env.OIDC_CLIENT_SECRET?.trim();
-  const key = `${settings.issuer}|${settings.clientId}`;
+  const secret = settings.clientSecret;
+  const key = `${settings.issuer}|${settings.clientId}|${secret.length}|${secret.slice(-4)}`;
   if (cached?.key === key) return cached.config;
   const issuerUrl = new URL(settings.issuer);
   const config = await oidc.discovery(
@@ -66,4 +64,12 @@ export async function completeSso(settings: SsoSettings, search: string, flow: S
     throw new Error("Your email domain is not allowed to sign in.");
   }
   return { subject: `${claims.iss}|${claims.sub}`, email, name: String(claims.name ?? email.split("@")[0]) };
+}
+
+// Checks that the issuer is reachable and publishes OpenID Connect discovery for this client.
+export async function testSso(settings: SsoSettings): Promise<string> {
+  cached = undefined;
+  const config = await configuration(settings);
+  const meta = config.serverMetadata();
+  return `Found ${meta.issuer}. Sign-in page: ${meta.authorization_endpoint}`;
 }

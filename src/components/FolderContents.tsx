@@ -4,6 +4,8 @@ import { AddEntryButton } from "./AddEntryButton";
 import { childFolders, entriesIn } from "@/lib/folders";
 import { fmtDate } from "@/lib/format";
 import { EntryIcon, FolderIcon, entryIconKey } from "./icons";
+import { iconChoices } from "@/lib/entry-icons";
+import { iconSpec } from "@/lib/icon-library";
 import { Empty, ExpiryBadge } from "./server";
 
 function detail(kind: Kind, row: Record<string, unknown>) {
@@ -26,6 +28,7 @@ function expiry(kind: Kind, row: Record<string, unknown>) {
 
 export async function FolderContents({ orgId, folderId, canEdit }: { orgId: string; folderId: string | null; canEdit: boolean }) {
   const [subfolders, entries] = await Promise.all([childFolders(orgId, folderId), entriesIn(orgId, folderId)]);
+  const choices = await iconChoices(KINDS.flatMap((k) => entries[k].map((r) => ({ kind: k, id: (r as { id: string }).id }))));
   const rows = KINDS.flatMap((k) => entries[k].map((row) => ({ kind: k, row: row as unknown as Record<string, unknown> & { id: string; name: string; updatedAt: Date } })))
     .sort((a, b) => a.row.name.localeCompare(b.row.name, undefined, { sensitivity: "base" }));
   return (
@@ -46,7 +49,7 @@ export async function FolderContents({ orgId, folderId, canEdit }: { orgId: stri
             ))}
             {rows.map(({ kind, row }) => (
               <tr key={`${kind}-${row.id}`}>
-                <td className="primary"><Link href={`/orgs/${orgId}/${kind}/${row.id}`} className="with-icon"><EntryIcon icon={entryIconKey(kind, row)} />{row.name}</Link></td>
+                <td className="primary"><Link href={`/orgs/${orgId}/${kind}/${row.id}`} className="with-icon"><EntryIcon icon={iconSpec(entryIconKey(kind, row), choices.get(`${kind}:${row.id}`))} />{row.name}</Link></td>
                 <td className="muted">{kind === "items" ? ITEM_TYPES[String(row.type)]?.label ?? "Entry" : ENTITIES[kind].singular}</td>
                 <td>{detail(kind, row)}</td>
                 <td>{expiry(kind, row)}</td>

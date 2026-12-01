@@ -1,0 +1,76 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/auth";
+import { audit } from "@/lib/access";
+import { ssoConfig, writeSetting, encryptForSettings } from "@/lib/settings";
+import { redirectUri, testSso } from "@/lib/oidc";
+import type { FormState } from "./actions";
+
+const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+
+function parseSso(form: FormData, currentSecret: string) {
+  const issuer = str(form, "issuer").replace(/\/$/, "");
+  const clientId = str(form, "clientId");
+  const typed = String(form.get("clientSecret") ?? "");
+  const clientSecret = form.get("clearSecret") === "on" ? "" : typed || currentSecret;
+  const domains = str(form, "allowedDomains").split(/[,\s]+/).map((d) => d.trim().toLowerCase().replace(/^@/, "")).filter(Boolean);
+  if (issuer) {
+    let url: URL;
+    try { url = new URL(issuer); } catch { throw new Error("The issuer must be a full URL, for example https://login.microsoftonline.com/<tenant-id>/v2.0"); }
+    if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("The issuer must use https.");
+  }
+  if (domains.some((d) => !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))) throw new Error("Allowed domains must look like contoso.com, separated by commas.");
+  return {
+    enabled: form.get("enabled") === "on", issuer, clientId, clientSecret,
+    name: str(form, "name").slice(0, 60) || "Single sign-on", allowedDomains: domains, autoProvision: form.get("autoProvision") === "on",
+  };
+}
+
+export async function saveSsoAction(_prev: FormState, form: FormData): Promise<FormState> {
+  try {
+    const admin = await requireAdmin();
+    const current = await ssoConfig();
+    const s = parseSso(form, current.clientSecret);
+    if (s.enabled && (!s.issuer || !s.clientId)) return { error: "Enter the issuer and client ID before turning single sign-on on." };
+    await writeSetting("sso", { ...s, clientSecret: s.clientSecret ? encryptForSettings(s.clientSecret) : "" }, admin.id);
+    await audit(admin, "settings.sso_changed", { detail: `${s.enabled ? "On" : "Off"}: ${s.issuer || "no issuer"} (${s.clientId || "no client ID"})` });
+    revalidatePath("/admin/sso");
+    return { ok: s.enabled ? "Saved. The sign-in page now shows the single sign-on button." : "Saved. Single sign-on is off." };
+  } catch (err) { return { error: err instanceof Error ? err.message : "Could not save." }; }
+}
+
+export async function testSsoAction(_prev: FormState, form: FormData): Promise<FormState> {
+  try {
+    await requireAdmin();
+    const current = await ssoConfig();
+    const s = parseSso(form, current.clientSecret);
+    if (!s.issuer || !s.clientId) return { error: "Enter the issuer and client ID first." };
+    const found = await testSso({ ...s, redirectUri: redirectUri() });
+    return { ok: `Connection works. ${found}` };
+  } catch (err) {
+    return { error: `Could not reach the identity provider: ${err instanceof Error ? err.message : String(err)}` };
+  }
+}
+
+// Stops using the values saved here, so the OIDC_* environment variables apply again.
+export async function resetSsoAction() {
+  const admin = await requireAdmin();
+  await writeSetting("sso", null, admin.id);
+  await audit(admin, "settings.sso_changed", { detail: "Using environment variables" });
+  revalidatePath("/admin/sso");
+}
+
+export async function saveSecurityAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const hours = Number(form.get("sessionHours"));
+  if (!Number.isInteger(hours) || hours < 1 || hours > 720) return { error: "Session length must be between 1 and 720 hours." };
+  const require2fa = form.get("require2fa") === "on";
+  if (require2fa && admin.passwordHash && !admin.totpEnabled) {
+    return { error: "Turn on two-factor sign-in for your own account first (Account page), so you are not locked out." };
+  }
+  await writeSetting("security", { require2fa, sessionHours: hours }, admin.id);
+  await audit(admin, "settings.security_changed", { detail: `Two-factor ${require2fa ? "required" : "optional"}, sessions ${hours} h` });
+  revalidatePath("/admin/security");
+  return { ok: "Saved. The session length applies to new sign-ins." };
+}

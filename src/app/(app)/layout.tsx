@@ -10,12 +10,13 @@ import { AppNav } from "@/components/AppNav";
 import { TreePanel } from "@/components/TreePanel";
 import { Overlays } from "@/components/Overlays";
 import { AddEntryPicker } from "@/components/AddEntryPicker";
+import { IconPicker } from "@/components/IconPicker";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();
-  if (needs2faSetup(user)) redirect("/setup-2fa");
+  if (await needs2faSetup(user)) redirect("/setup-2fa");
   const vault = await ensurePersonalVault(user);
   const orgs = await accessibleOrgs(user);
   const perms = await permsForOrgs(user, orgs);
@@ -35,6 +36,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </div>
       <Overlays />
       <AddEntryPicker />
+      <IconPicker />
     </div>
   );
 }

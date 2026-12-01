@@ -5,12 +5,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown, ChevronRight, ChevronsDownUp, Copy, Eye, ExternalLink, FolderPlus, Globe, KeyRound, MonitorUp, Pencil,
-  Plus, RefreshCw, Search, Star, Timer, User,
+  Palette, Plus, RefreshCw, Search, Star, Timer, User,
 } from "lucide-react";
 import { entryInfoAction, loadTreeAction, type EntryInfo } from "@/app/actions";
 import type { OrgTree } from "@/lib/folders";
 import { CATALOG, DEFAULT_FAVOURITES } from "@/lib/entities";
-import { catalogHref, copyPlain, copySecret, openAddEntry, readFavourites, toast, viewSecret, type Target } from "./commands";
+import { catalogHref, copyPlain, copySecret, openAddEntry, openIconPicker, readFavourites, toast, viewSecret, type Target } from "./commands";
 import { toggleFavouriteAction } from "@/app/extras-actions";
 import { EntryIcon, FolderIcon, OrgIcon } from "./icons";
 
@@ -75,6 +75,11 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
   }, []);
   // Reload on every navigation so new, renamed and moved items show up.
   useEffect(() => { void load(orgId); }, [orgId, pathname, load]);
+  useEffect(() => {
+    const refresh = () => void load(orgId);
+    window.addEventListener("mv:tree-refresh", refresh);
+    return () => window.removeEventListener("mv:tree-refresh", refresh);
+  }, [orgId, load]);
 
   const persistOpen = (next: Set<string>) => { setOpen(next); save(OPEN_KEY, [...next]); };
   const toggle = (id: string, force?: boolean) => {
@@ -251,6 +256,8 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
         <hr />
         <MenuItem icon={<Star size={15} />} label={info?.favourite ? "Remove from favourites" : "Add to favourites"} disabled={!info}
           onClick={async () => { const r = await toggleFavouriteAction(orgId, n.kind, n.id); if (r.error) toast(r.error, "error"); else toast(r.favourite ? "Added to favourites" : "Removed from favourites"); }} />
+        <MenuItem icon={<Palette size={15} />} label="Change icon..." disabled={!canEdit}
+          onClick={() => openIconPicker({ orgId, kind: n.kind, id: n.id, name: n.name, defaultKey: data?.entries.find((e) => e.id === n.id)?.defaultIcon ?? "document" })} />
         <MenuItem icon={<Pencil size={15} />} label="Edit properties" disabled={!canEdit} href={`${href}/edit`} />
       </>
     );

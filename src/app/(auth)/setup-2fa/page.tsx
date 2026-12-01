@@ -22,13 +22,14 @@ export default async function SetupTwoFactor() {
     [user] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
   }
   const secret = decryptSecret(user.totpSecret!);
+  const mandatory = await required2fa();
   const svg = await qrSvg(otpauthUri(secret, user.email));
   return (
     <main className="auth">
       <div className="card auth-card" style={{ maxWidth: 480 }}>
         <Brand href="/" />
         <h1>Set up two-factor sign-in</h1>
-        {required2fa() ? <p className="alert alert-ok" style={{ margin: "10px 0" }}>Your administrator requires two-factor sign-in for accounts with a password.</p> : null}
+        {mandatory ? <p className="alert alert-ok" style={{ margin: "10px 0" }}>Your administrator requires two-factor sign-in for accounts with a password.</p> : null}
         <ol className="setup-steps">
           <li>Open an authenticator app on your phone (Microsoft Authenticator, Google Authenticator, 1Password, Authy...) and add an account.</li>
           <li>
@@ -41,7 +42,7 @@ export default async function SetupTwoFactor() {
           <li>Enter the 6-digit code the app shows.</li>
         </ol>
         <ConfirmSetup />
-        {!required2fa() ? <p style={{ marginTop: 14 }}><Link href="/account" className="small">Not now</Link></p> : null}
+        {!mandatory ? <p style={{ marginTop: 14 }}><Link href="/account" className="small">Not now</Link></p> : null}
       </div>
     </main>
   );

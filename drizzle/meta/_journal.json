@@ -85,6 +85,20 @@
       "when": 1796098649466,
       "tag": "0011_attachment_sensitivity",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796101148071,
+      "tag": "0012_app_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796101342408,
+      "tag": "0013_entry_icons",
+      "breakpoints": true
     }
   ]
 }

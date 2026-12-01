@@ -12,6 +12,9 @@ import { getEntry, linkedEntries } from "@/lib/store";
 import { devicesUsing, linkedCredentials } from "@/lib/credentials";
 import { EntryActions } from "@/components/EntryActions";
 import { FavouriteButton } from "@/components/extras/FavouriteButton";
+import { EntryIconButton } from "@/components/extras/EntryIconButton";
+import { iconChoice } from "@/lib/entry-icons";
+import { iconSpec } from "@/lib/icon-library";
 import { TagEditor } from "@/components/extras/TagEditor";
 import { RelatedItems } from "@/components/extras/RelatedItems";
 import { Attachments } from "@/components/extras/Attachments";
@@ -53,6 +56,7 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
   const uploaderIds = [...new Set(files.map((f) => f.uploadedBy).filter((x): x is string => Boolean(x)))];
   const uploaders = uploaderIds.length ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, uploaderIds)) : [];
   await recordView(user.id, orgId, kind, id);
+  const customIcon = await iconChoice(kind, id);
   const info = kind === "assets" || kind === "credentials" || kind === "otp" || kind === "items" ? await entryInfoAction(orgId, kind, id) : null;
   const source = String(entry.credentialSource ?? "none");
 
@@ -81,7 +85,7 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
       <div className="page-head" style={{ marginBottom: 0 }}>
         <div>
           <FolderCrumbs orgId={orgId} path={folderPath} />
-          <h2 style={{ fontSize: 19 }} className="with-icon"><EntryIcon icon={entryIconKey(kind, entry)} size={19} />{entry.name}</h2>
+          <h2 style={{ fontSize: 19 }} className="with-icon"><EntryIconButton orgId={orgId} kind={kind} id={id} name={entry.name} defaultKey={entryIconKey(kind, entry)} spec={iconSpec(entryIconKey(kind, entry), customIcon)} canEdit={canEdit} />{entry.name}</h2>
           <TagEditor orgId={orgId} kind={kind} id={id} initial={tags} suggestions={suggestions} canEdit={canEdit} />
         </div>
         <div className="actions">

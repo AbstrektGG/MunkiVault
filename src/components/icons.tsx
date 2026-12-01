@@ -1,3 +1,4 @@
+import { LIBRARY } from "@/lib/icon-library";
 import {
   AppWindow, BatteryCharging, Boxes, BrickWall, Building2, Cloud, EthernetPort, FileBadge, FileText, Folder, Globe,
   HardDrive, KeyRound, Timer, Laptop, Lock, MapPin, Monitor, Network, Printer, Router, Server, ServerCog, Shield, Wifi, Box,
@@ -29,7 +30,17 @@ export function FolderIcon({ icon, size = 16 }: { icon: string; size?: number })
   return <Icon size={size} className={`ico ico-folder ico-folder-${icon}`} aria-hidden />;
 }
 
-export function EntryIcon({ icon, size = 16 }: { icon: string; size?: number }) {
+export function EntryIcon({ icon: spec, size = 16 }: { icon: string; size?: number }) {
+  // Custom icons: an uploaded image, or a library icon and/or a colour (see iconSpec).
+  if (spec.startsWith("img:")) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={`/api/icons/${spec.slice(4)}`} width={size} height={size} alt="" className="ico ico-img" />;
+  }
+  const [icon, colour] = spec.split("|");
+  if (icon.startsWith("lib:") || colour) {
+    const Custom = icon.startsWith("lib:") ? LIBRARY[icon.slice(4)] ?? Box : ENTRY[icon] ?? Box;
+    return <Custom size={size} className="ico" style={colour ? { color: colour } : undefined} aria-hidden />;
+  }
   const Icon = ENTRY[icon] ?? Box;
   const tone = icon === "folder" ? "folder" : icon.startsWith("item:") ? itemTone(icon.slice(5)) : icon === "otp" ? "otp" : icon === "credential" ? "key" : icon === "certificate" ? "cert" : icon === "document" ? "doc" : "system";
   return <Icon size={size} className={`ico ${tone === "folder" ? "ico-folder" : `ico-${tone}`}`} aria-hidden />;

@@ -3,11 +3,13 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { assets, certificates, credentials, documents, folders, items, otps } from "@/db/schema";
 import { isUuid } from "./access";
+import { orgIconChoices } from "./entry-icons";
+import { iconSpec } from "./icon-library";
 import type { Kind } from "./entities";
 
 export type Folder = typeof folders.$inferSelect;
 export type FolderOption = { id: string; label: string };
-export type TreeEntry = { kind: Kind; id: string; name: string; folderId: string | null; icon: string };
+export type TreeEntry = { kind: Kind; id: string; name: string; folderId: string | null; icon: string; defaultIcon?: string };
 export type OrgTree = { folders: { id: string; parentId: string | null; name: string; icon: string }[]; entries: TreeEntry[] };
 
 const ENTRY_TABLES = { assets, credentials, certificates, documents, otp: otps, items } as const;
@@ -73,6 +75,8 @@ export async function loadTree(orgId: string): Promise<OrgTree> {
     db.select({ id: otps.id, name: otps.name, folderId: otps.folderId }).from(otps).where(eq(otps.orgId, orgId)),
     db.select({ id: items.id, name: items.name, folderId: items.folderId, type: items.type }).from(items).where(eq(items.orgId, orgId)),
   ]);
+  const choices = await orgIconChoices(orgId);
+  const custom = <T extends { kind: string; id: string; icon: string }>(e: T) => ({ ...e, defaultIcon: e.icon, icon: iconSpec(e.icon, choices.get(`${e.kind}:${e.id}`)) });
   return {
     folders: f,
     entries: [
@@ -82,7 +86,7 @@ export async function loadTree(orgId: string): Promise<OrgTree> {
       ...d.map((r) => ({ ...r, kind: "documents" as const, icon: "document" })),
       ...o.map((r) => ({ ...r, kind: "otp" as const, icon: "otp" })),
       ...it.map(({ type, ...r }) => ({ ...r, kind: "items" as const, icon: `item:${type}` })),
-    ],
+    ].map(custom),
   };
 }
 

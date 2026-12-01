@@ -2,7 +2,7 @@ import { desc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, organizations } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
-import { AuditTable, PageHead } from "@/components/server";
+import { AuditTable } from "@/components/server";
 
 export const metadata = { title: "Audit log" };
 
@@ -18,7 +18,6 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
     .orderBy(desc(auditLog.createdAt)).limit(500);
   return (
     <div className="stack">
-      <PageHead title="Audit log" />
       <form className="row" style={{ maxWidth: 520 }}>
         <input type="search" name="q" defaultValue={q} placeholder="Filter by person, action or detail (for example: revealed)" aria-label="Filter" />
         <button className="btn" type="submit">Filter</button>

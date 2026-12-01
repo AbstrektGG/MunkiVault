@@ -6,7 +6,7 @@ import { grants, roles } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { PERMISSIONS } from "@/lib/permissions";
 import { RoleForm } from "@/components/RoleForm";
-import { PageHead } from "@/components/server";
+
 
 export const metadata = { title: "Roles" };
 
@@ -17,7 +17,6 @@ export default async function RolesPage() {
   const list = [...rows.filter((r) => r.role.builtIn).sort((a, b) => a.role.id.localeCompare(b.role.id)), ...rows.filter((r) => !r.role.builtIn)];
   return (
     <div className="stack">
-      <PageHead title="Roles" />
       <p className="muted">A role is a set of permissions. Grant a role to a person or a group on an organization&apos;s Access tab. The four built-in roles cannot be changed; create your own for anything else.</p>
       <section className="card">
         <div className="table-wrap"><table className="perm-table">

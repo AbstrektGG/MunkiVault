@@ -46,3 +46,8 @@ export function catalogHref(entry: { kind: string; query?: Record<string, string
   const q = new URLSearchParams({ ...(entry.query ?? {}), ...(folderId ? { folder: folderId } : {}) }).toString();
   return `/orgs/${orgId}/${entry.kind}/new${q ? `?${q}` : ""}`;
 }
+
+// Opens the icon picker for an entry. `defaultKey` is the icon its type uses when nothing is chosen.
+export function openIconPicker(t: { orgId: string; kind: string; id: string; name: string; defaultKey: string }) {
+  window.dispatchEvent(new CustomEvent("mv:icon-picker", { detail: t }));
+}

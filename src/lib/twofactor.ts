@@ -2,10 +2,11 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import QRCode from "qrcode";
 import { base32Encode, otpCode } from "./crypto";
+import { securitySettings } from "./settings";
 
-export const required2fa = () => process.env.MUNKIVAULT_REQUIRE_2FA === "true";
+export const required2fa = async () => (await securitySettings()).require2fa;
 // Two-factor applies to local passwords; single sign-on accounts get MFA from their identity provider.
-export const needs2faSetup = (u: { passwordHash: string | null; totpEnabled: boolean }) => required2fa() && Boolean(u.passwordHash) && !u.totpEnabled;
+export const needs2faSetup = async (u: { passwordHash: string | null; totpEnabled: boolean }) => Boolean(u.passwordHash) && !u.totpEnabled && (await required2fa());
 
 export const newSecret = () => base32Encode(randomBytes(20));
 

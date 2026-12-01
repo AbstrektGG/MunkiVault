@@ -30,13 +30,16 @@ single sign-on.
 | Access control | Per organization, grant a role to a person or to a group. Roles are sets of permissions: View entries, Use secrets (view and copy passwords, keys and one-time codes), Create and edit, Delete, Manage access. Built-in roles: Viewer, Viewer + secrets, Editor, Manager; administrators can add custom roles such as "Edit without secrets". Someone in several groups gets everything those grants allow together, and each organization's Access tab shows exactly who can do what and through which grant |
 | Password health | Weak (with the reason), reused, old and expired passwords across every vault you can use secrets in. Passwords are compared in memory and never shown |
 | Tags, favourites, recently used | Tag any entry and search with `#tag`; star entries (or right-click) to keep them on the dashboard with the entries you opened most recently |
+| Dashboard | Counts, then the five nearest expiries, favourites, recently used entries, your open checklists and changes needing attention. Each list stops at five with View all for the rest |
+| Entry icons | Click an entry's icon (or right-click, Change icon) to pick from about 130 icons and a colour, or upload your own PNG, JPEG, WebP or GIF (up to 100 KB, shared with everyone). Use default puts the type's icon back |
 | Related items | Link any entry to any other in the same organization, with an optional note; shown on both |
 | Files | Attach files to any entry (up to 25 MB each), encrypted on disk with a key derived from MUNKIVAULT_MASTER_KEY. Files marked "contains secrets" need Use secrets to download; every download is audited; files always download, never open in the browser |
-| Two-factor sign-in | Authenticator-app codes for local passwords, with ten one-time recovery codes, replay protection and an admin reset. Set MUNKIVAULT_REQUIRE_2FA=true to make it compulsory for everyone with a password |
+| Two-factor sign-in | Authenticator-app codes for local passwords, with ten one-time recovery codes, replay protection and an admin reset. Make it compulsory under Settings, Security |
 | Checklists | Reusable templates for repeatable work (new starters, patching, firewall changes). Start one for an organization, assign it with a due date and a related system, tick steps (recorded with who and when), comment, add one-off steps, complete when every step is done |
 | Change register | Changes per organization with a CHG number, category (standard, normal, emergency), risk, affected systems, schedule, plan, rollback and outcome. Submit, approve or reject (needs Manage access, never your own change), start, complete, fail or roll back. Editing an approved plan sends it back for approval; standard changes are pre-approved. Every step is on the change's timeline |
 | Groups | Administrators create groups (for example Helpdesk, Network team) and add people; changing someone's groups changes their access everywhere at once |
-| Single sign-on | OpenID Connect (Microsoft Entra ID, Google Workspace, Okta, Keycloak, Authentik) alongside local accounts |
+| Settings | One page for administrators with tabs: Overview, Users, Groups, Roles, Single sign-on, Security, Audit log and System (key status, database size and version, how it is installed) |
+| Single sign-on | OpenID Connect (Microsoft Entra ID, Google Workspace, Okta, Keycloak, Authentik) alongside local accounts, set up and tested under Settings, Single sign-on |
 | Audit log | Sign-ins, reveals, changes, access changes and RDP downloads, with actor and IP |
 | Search | Across systems, credentials, certificates and documents you can access. Secrets are never searched |
 
@@ -117,11 +120,11 @@ Notes:
 | `DATABASE_URL` | PostgreSQL connection string |
 | `MUNKIVAULT_MASTER_KEY` | 32 random bytes, base64. Encrypts every stored secret |
 | `APP_URL` | Public base URL. Used for SSO redirects and secure cookies |
-| `SESSION_HOURS` | Session lifetime, default 12 |
-| `MUNKIVAULT_REQUIRE_2FA` | `true` makes two-factor sign-in compulsory for accounts with a local password |
+| `SESSION_HOURS` | Session lifetime, default 12. Settings, Security overrides it once saved |
+| `MUNKIVAULT_REQUIRE_2FA` | `true` makes two-factor sign-in compulsory for accounts with a local password. Settings, Security overrides it once saved |
 | `MUNKIVAULT_DATA_DIR` | Where encrypted attachments are stored (default `./data`; `/app/data` in Docker, on its own volume) |
 | `TZ` | Timezone for displayed times, for example `Australia/Sydney` (set automatically by the Docker scripts) |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Enables single sign-on when set |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Enables single sign-on when set. Optional: you can set SSO up under Settings instead, which then takes over from these |
 | `OIDC_NAME` | Label on the sign-in button |
 | `OIDC_ALLOWED_DOMAINS` | Comma separated email domains allowed through SSO. Empty allows any |
 | `OIDC_AUTO_PROVISION` | `true` creates an account on first SSO sign-in, `false` requires an administrator to add the user first |
@@ -129,14 +132,16 @@ Notes:
 ### Single sign-on with Microsoft Entra ID
 
 1. Register an application (single tenant) in Entra ID.
-2. Add a Web redirect URI: `<APP_URL>/api/auth/sso/callback` (also shown under Administration, Settings).
+2. Add a Web redirect URI: `<APP_URL>/api/auth/sso/callback` (shown with a copy button under Settings, Single sign-on).
 3. Create a client secret.
-4. Set `OIDC_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, then restart.
+4. Under Settings, Single sign-on, turn it on and enter the issuer `https://login.microsoftonline.com/<tenant-id>/v2.0`, the client ID and the secret.
+   Test connection checks the issuer before you save. The secret is stored encrypted with MUNKIVAULT_MASTER_KEY.
+   (Setting the `OIDC_*` variables and restarting still works; whatever is saved in Settings wins.)
 
 Accounts created by SSO are members with no organization access until an administrator or manager
 grants it. An SSO identity is only ever linked by email to an account that has no local password,
 so a local account (such as the first administrator) cannot be taken over through the identity
-provider. To move a local account to SSO, tick "SSO only" for it under Administration, Users.
+provider. To move a local account to SSO, tick "SSO only" for it under Settings, Users.
 Keep one local administrator as a break-glass account.
 
 ## Security model

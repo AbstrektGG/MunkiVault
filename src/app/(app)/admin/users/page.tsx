@@ -6,7 +6,7 @@ import { createUserAction, updateUserAction } from "@/app/actions";
 import { requireAdmin } from "@/lib/auth";
 import { fmtDateTime } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/ui";
-import { PageHead } from "@/components/server";
+
 
 export const metadata = { title: "Users" };
 
@@ -17,7 +17,6 @@ export default async function UsersPage() {
     .innerJoin(groups, eq(groups.id, groupMembers.groupId)).orderBy(asc(groups.name));
   return (
     <div className="stack">
-      <PageHead title="Users" />
       <section className="card">
         <div className="table-wrap"><table>
           <thead><tr><th>User</th><th>Sign-in</th><th>Last sign-in</th><th>Role, status and password</th></tr></thead>

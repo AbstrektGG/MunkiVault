@@ -7,7 +7,6 @@ import { deleteGroupAction, saveGroupAction, setGroupMembersAction } from "@/app
 import { requireAdmin } from "@/lib/auth";
 import { isUuid } from "@/lib/access";
 import { ActionForm, ConfirmButton, Submit } from "@/components/ui";
-import { PageHead } from "@/components/server";
 
 export default async function GroupPage({ params }: { params: Promise<{ groupId: string }> }) {
   await requireAdmin();
@@ -24,7 +23,7 @@ export default async function GroupPage({ params }: { params: Promise<{ groupId:
   const memberIds = new Set(members.map((m) => m.userId));
   return (
     <div className="stack" style={{ maxWidth: 860 }}>
-      <PageHead title={group.name} crumbs={[["Groups", "/admin/groups"]]} />
+      <div><div className="crumbs"><Link href="/admin/groups">Groups</Link></div><h2 style={{ fontSize: 19 }}>{group.name}</h2></div>
       <section className="card card-body">
         <ActionForm action={saveGroupAction.bind(null, groupId)}>
           <div className="form-grid">

@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { grants, groupMembers, groups } from "@/db/schema";
 import { saveGroupAction } from "@/app/access-actions";
 import { requireAdmin } from "@/lib/auth";
 import { ActionForm, Submit } from "@/components/ui";
-import { Empty, PageHead } from "@/components/server";
+import { Empty } from "@/components/server";
 
 export const metadata = { title: "Groups" };
 
@@ -18,7 +18,6 @@ export default async function GroupsPage() {
   }).from(groups).orderBy(asc(groups.name));
   return (
     <div className="stack">
-      <PageHead title="Groups" />
       <p className="muted">Put people in groups, then grant a group a role on each organization&apos;s Access tab. Changing someone&apos;s groups changes their access everywhere at once.</p>
       <section className="card">
         {rows.length ? (

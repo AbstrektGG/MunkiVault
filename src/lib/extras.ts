@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { assets, attachments, certificates, credentials, documents, entryTags, favourites, items, organizations, otps, recentItems, relations } from "@/db/schema";
 import type { Kind } from "./entities";
 import { isKind } from "./entities";
+import { applyIcons, forgetEntryIcon } from "./entry-icons";
 
 const TABLES = { assets, credentials, certificates, documents, otp: otps, items } as const;
 export type Ref = { kind: string; entityId: string };
@@ -29,7 +30,7 @@ export async function labelRefs(refs: Ref[]): Promise<Labelled[]> {
       out.set(`${kind}:${r.id}`, { kind, entityId: r.id, orgId: r.orgId, orgName: r.orgName, name: r.name, icon });
     }
   }));
-  return refs.map((r) => out.get(`${r.kind}:${r.entityId}`)).filter((x): x is Labelled => Boolean(x));
+  return applyIcons(refs.map((r) => out.get(`${r.kind}:${r.entityId}`)).filter((x): x is Labelled => Boolean(x)));
 }
 
 // ---------- Tags ----------
@@ -68,9 +69,9 @@ export async function recordView(userId: string, orgId: string, kind: string, en
     (select kind, entity_id from ${recentItems} where user_id = ${userId} order by viewed_at desc limit 50)`);
 }
 
-export async function favouritesFor(userId: string, orgIds: string[]) {
+export async function favouritesFor(userId: string, orgIds: string[], limit = 500) {
   if (!orgIds.length) return [];
-  const rows = await db.select().from(favourites).where(and(eq(favourites.userId, userId), inArray(favourites.orgId, orgIds))).orderBy(desc(favourites.createdAt)).limit(30);
+  const rows = await db.select().from(favourites).where(and(eq(favourites.userId, userId), inArray(favourites.orgId, orgIds))).orderBy(desc(favourites.createdAt)).limit(limit);
   return labelRefs(rows);
 }
 
@@ -137,6 +138,7 @@ export async function forgetEntry(kind: string, entityId: string) {
     db.delete(favourites).where(and(eq(favourites.kind, kind), eq(favourites.entityId, entityId))),
     db.delete(recentItems).where(and(eq(recentItems.kind, kind), eq(recentItems.entityId, entityId))),
     db.delete(relations).where(or(and(eq(relations.aKind, kind), eq(relations.aId, entityId)), and(eq(relations.bKind, kind), eq(relations.bId, entityId)))),
+    forgetEntryIcon(kind, entityId),
     ...files.map((f) => removeStoredFile(f.id)),
   ]);
 }

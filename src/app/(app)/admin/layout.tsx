@@ -1,0 +1,24 @@
+import type { ReactNode } from "react";
+import { requireAdmin } from "@/lib/auth";
+import { NavLink } from "@/components/ui";
+import { PageHead } from "@/components/server";
+
+export const metadata = { title: "Settings" };
+
+// Every administrator-only setting, as tabs on one Settings page.
+export default async function SettingsLayout({ children }: { children: ReactNode }) {
+  await requireAdmin();
+  const tabs: [string, string, boolean?][] = [
+    ["/admin", "Overview", true], ["/admin/users", "Users"], ["/admin/groups", "Groups"], ["/admin/roles", "Roles"],
+    ["/admin/sso", "Single sign-on"], ["/admin/security", "Security"], ["/admin/audit", "Audit log"], ["/admin/system", "System"],
+  ];
+  return (
+    <div className="stack">
+      <PageHead title="Settings" />
+      <nav className="tabs settings-tabs" aria-label="Settings sections">
+        {tabs.map(([href, label, exact]) => <NavLink key={href} href={href} exact={exact}>{label}</NavLink>)}
+      </nav>
+      {children}
+    </div>
+  );
+}

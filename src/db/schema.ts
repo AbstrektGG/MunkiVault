@@ -325,3 +325,32 @@ export const loginChallenges = pgTable("login_challenges", {
   expiresAt: ts("expires_at").notNull(),
   attempts: integer("attempts").notNull().default(0),
 });
+
+// Settings changed in the admin Settings page. Values here win over environment variables.
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull().$type<Record<string, unknown>>(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+});
+
+// Icon images people uploaded, shared by everyone (for example customer logos). Small raster images only.
+export const iconImages = pgTable("icon_images", {
+  id: id(),
+  name: text("name").notNull(),
+  contentType: text("content_type").notNull(),
+  data: text("data").notNull(), // base64
+  size: integer("size").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+// A custom icon for one entry: a library icon and/or a colour, or an uploaded image.
+export const entryIcons = pgTable("entry_icons", {
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  icon: text("icon"),
+  color: text("color"),
+  imageId: uuid("image_id").references(() => iconImages.id, { onDelete: "set null" }),
+}, (t) => [primaryKey({ columns: [t.kind, t.entityId] }), index("entry_icons_org_idx").on(t.orgId)]);

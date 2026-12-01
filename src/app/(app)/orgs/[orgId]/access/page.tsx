@@ -34,10 +34,9 @@ export default async function AccessPage({ params }: { params: Promise<{ orgId: 
     const row = eff.get(uid) ?? { id: uid, name: u.name, email: u.email, admin: false, perms: new Set<Perm>(), via: [] };
     perms.filter(isPerm).forEach((p) => row.perms.add(p)); row.via.push(via); eff.set(uid, row);
   };
-  for (const { g, role } of rows) {
-    if (g.userId) add(g.userId, role.permissions, `${role.name} (direct)`);
-    if (g.groupId) for (const uid of membersOf(g.groupId)) add(uid, role.permissions, `${role.name} via ${groupById.get(g.groupId)?.name}`);
-  }
+  // Direct grants are listed before group grants so the explanation always reads the same way.
+  for (const { g, role } of rows) if (g.userId) add(g.userId, role.permissions, `${role.name} (direct)`);
+  for (const { g, role } of rows) if (g.groupId) for (const uid of membersOf(g.groupId)) add(uid, role.permissions, `${role.name} via ${groupById.get(g.groupId)?.name}`);
   const effective = [
     ...allUsers.filter((u) => u.role === "admin").map((u) => ({ id: u.id, name: u.name, email: u.email, admin: true, perms: new Set<Perm>(PERMISSIONS.map((p) => p.key)), via: ["Administrator"] })),
     ...[...eff.values()].filter((r) => r.perms.has("view")).sort((a, b) => a.name.localeCompare(b.name)),

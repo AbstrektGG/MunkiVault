@@ -6,12 +6,12 @@ import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { randomToken, sha256 } from "./crypto";
+import { securitySettings } from "./settings";
 
 const COOKIE = "mv_session";
 
 export type User = typeof users.$inferSelect;
 
-const sessionHours = () => Math.max(1, Number(process.env.SESSION_HOURS ?? 12) || 12);
 export const secureCookies = () => (process.env.APP_URL ?? "").startsWith("https://");
 
 export async function clientIp(): Promise<string | null> {
@@ -21,7 +21,7 @@ export async function clientIp(): Promise<string | null> {
 
 export async function createSession(userId: string) {
   const token = randomToken();
-  const expiresAt = new Date(Date.now() + sessionHours() * 3600_000);
+  const expiresAt = new Date(Date.now() + (await securitySettings()).sessionHours * 3600_000);
   await db.insert(sessions).values({ id: sha256(token), userId, expiresAt });
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, userId));
   await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));

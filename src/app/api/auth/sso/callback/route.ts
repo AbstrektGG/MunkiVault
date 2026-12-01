@@ -13,7 +13,7 @@ const base = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$
 const fail = (text: string) => NextResponse.redirect(`${base()}/login?error=${encodeURIComponent(text)}`);
 
 export async function GET(request: NextRequest) {
-  const settings = ssoSettings();
+  const settings = await ssoSettings();
   if (!settings) return fail("Single sign-on is not configured.");
   const jar = await cookies();
   const raw = jar.get("mv_sso")?.value;

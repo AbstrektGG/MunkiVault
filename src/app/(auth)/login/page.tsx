@@ -13,7 +13,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (await currentUser()) redirect("/");
   if (!(await hasAnyUser())) redirect("/setup");
   const { error } = await searchParams;
-  const sso = ssoSettings();
+  const sso = await ssoSettings();
   return (
     <main className="auth">
       <div className="card auth-card">
