@@ -7,7 +7,15 @@ die() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 
 command -v docker >/dev/null || die "Docker is not installed. Install Docker Desktop and turn on WSL integration for this distro (Settings > Resources > WSL integration)."
 docker compose version >/dev/null 2>&1 || die "Docker Compose is not available. Update Docker Desktop, or install the docker-compose-plugin package."
-docker info >/dev/null 2>&1 || die "Docker is installed but not running. Start Docker Desktop and try again."
+if ! docker_error=$(docker info 2>&1 >/dev/null); then
+  echo "$docker_error" | grep -iv "^\s*$" | tail -3 >&2
+  if echo "$docker_error" | grep -qi "permission denied"; then
+    die "Docker is running, but this Linux user may not use it. Run: sudo usermod -aG docker \$USER
+Then close this terminal, run 'wsl --shutdown' in Windows PowerShell, reopen Ubuntu and try again."
+  fi
+  die "This terminal cannot reach Docker. In Docker Desktop open Settings > Resources > WSL integration,
+turn on your Ubuntu distro, click Apply & restart, then close and reopen this terminal and try again."
+fi
 
 # Waits until the app container reports healthy, or fails after about two minutes.
 wait_healthy() {
