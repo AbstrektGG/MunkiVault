@@ -19,6 +19,7 @@
     "lucide-react": "^1.80.0",
     "marked": "^18.3.0",
     "next": "^15.5.29",
+    "nodemailer": "^7.0.13",
     "openid-client": "^6.9.1",
     "postgres": "^4.1.1",
     "qrcode": "^1.5.4",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

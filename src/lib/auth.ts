@@ -15,7 +15,9 @@ export type User = typeof users.$inferSelect;
 export const secureCookies = () => (process.env.APP_URL ?? "").startsWith("https://");
 
 export async function clientIp(): Promise<string | null> {
-  const h = await headers();
+  // Background jobs run outside a request and have no client.
+  let h: Awaited<ReturnType<typeof headers>>;
+  try { h = await headers(); } catch { return null; }
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 

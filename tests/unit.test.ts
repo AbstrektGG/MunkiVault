@@ -151,3 +151,38 @@ test("password health rules", async () => {
   for (const ok of ["correct-horse-battery-staple", "k7#Rq2!vLp9@Xz4m", "Veeam-Backup-Tango-41"]) assert.equal(checkPassword(ok).weak, false, ok);
   assert.match(checkPassword("Summer2024!").reason!, /season/);
 });
+
+// ---------- Keeper import ----------
+import { parseCsv, parseKeeper } from "../src/lib/keeper";
+
+test("Keeper JSON: types, folders, one-time codes and leftover fields", () => {
+  const out = parseKeeper("k.json", JSON.stringify({ records: [
+    { title: "Login", login: "u", password: "p", login_url: "https://x", custom_fields: { "$oneTimeCode::1": "otpauth://totp/a?secret=JBSWY3DPEHPK3PXP", "$text:Site::1": "Head office", "$secret:API token::1": "t0k" },
+      folders: [{ shared_folder: "Clients\\Contoso", folder: "M365" }, { folder: "Other" }] },
+    { title: "Card", $type: "bankCard", custom_fields: { "$paymentCard::1": { cardNumber: "4111", cardExpirationDate: "2/2027", cardSecurityCode: "999" } } },
+    { title: "Note", $type: "encryptedNotes", notes: "the secret text" },
+  ] }));
+  assert.equal(out.entries.length, 3);
+  assert.equal(out.multiFolder, 1);
+  const [login, card, note] = out.entries;
+  assert.deepEqual(login.path, ["Clients", "Contoso", "M365"]);
+  assert.equal(login.kind, "credentials");
+  assert.match(login.values.totp, /^otpauth:/);
+  assert.match(login.values.notes, /Site:\*\* Head office/);
+  assert.deepEqual(login.extraSecrets, [["API token", "t0k"]]);
+  assert.equal(card.type, "credit_card"); assert.equal(card.values.expiresAt, "2027-02-28"); assert.equal(card.values.cvv, "999");
+  assert.equal(note.type, "secret"); assert.equal(note.values.secret, "the secret text"); assert.equal(note.values.notes, undefined);
+});
+
+test("Keeper CSV: quoted commas, quotes and line breaks", () => {
+  assert.deepEqual(parseCsv('a,"b, c","say ""hi""","x\ny"\n1,2'), [["a", "b, c", 'say "hi"', "x\ny"], ["1", "2"]]);
+  const out = parseKeeper("k.csv", 'Folder,Title,Login,Password,Website Address,Notes,Shared Folder\nTeam,Router,admin,pw,http://r,,Shared\n');
+  assert.equal(out.entries.length, 1);
+  assert.deepEqual(out.entries[0].path, ["Shared", "Team"]);
+  assert.equal(out.entries[0].values.password, "pw");
+});
+
+test("Keeper import refuses files that are not exports", () => {
+  assert.throws(() => parseKeeper("k.json", "{nope"), /not valid JSON/);
+  assert.throws(() => parseKeeper("k.json", '{"something":1}'), /No records found/);
+});

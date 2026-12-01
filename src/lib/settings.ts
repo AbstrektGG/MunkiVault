@@ -17,7 +17,7 @@ async function read(key: string): Promise<Record<string, unknown> | null> {
   return value;
 }
 
-export async function writeSetting(key: string, value: Record<string, unknown> | null, userId: string) {
+export async function writeSetting(key: string, value: Record<string, unknown> | null, userId: string | null) {
   if (value === null) await db.delete(appSettings).where(eq(appSettings.key, key));
   else await db.insert(appSettings).values({ key, value, updatedBy: userId, updatedAt: new Date() })
     .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedBy: userId, updatedAt: new Date() } });
@@ -68,3 +68,44 @@ export async function ssoConfig(): Promise<SsoConfig> {
 }
 
 export const encryptForSettings = (plain: string) => encryptSecret(plain);
+
+// ---------- Integrations ----------
+
+export async function readSetting<T extends Record<string, unknown>>(key: string): Promise<T | null> {
+  return (await read(key)) as T | null;
+}
+
+const dec = (v: unknown) => { try { return typeof v === "string" && v ? decryptSecret(v) : ""; } catch { return ""; } };
+
+export type BreachSettings = { enabled: boolean };
+export async function breachSettings(): Promise<BreachSettings> {
+  const s = await read("breach");
+  return { enabled: Boolean(s?.enabled) };
+}
+
+export type SmtpConfig = { host: string; port: number; security: "starttls" | "tls" | "none"; user: string; password: string; from: string };
+export type NotifySettings = {
+  teamsUrl: string; slackUrl: string; smtp: SmtpConfig | null; recipients: string[];
+  digest: boolean; digestHour: number; digestDays: number; changes: boolean; checklists: boolean;
+};
+export async function notifySettings(): Promise<NotifySettings> {
+  const s = (await read("notifications")) ?? {};
+  const smtp = s.smtp as (Omit<SmtpConfig, "password"> & { password?: string }) | null | undefined;
+  return {
+    teamsUrl: dec(s.teamsUrl), slackUrl: dec(s.slackUrl),
+    smtp: smtp?.host ? { ...smtp, password: dec(smtp.password) } : null,
+    recipients: Array.isArray(s.recipients) ? (s.recipients as string[]) : [],
+    digest: s.digest !== false, digestHour: typeof s.digestHour === "number" ? s.digestHour : 8, digestDays: typeof s.digestDays === "number" ? s.digestDays : 30,
+    changes: s.changes !== false, checklists: s.checklists !== false,
+  };
+}
+
+export type EntraConnection = {
+  id: string; name: string; tenantId: string; clientId: string; secret: string; orgId: string; folder: string; enabled: boolean;
+  syncAs: string; lastSyncAt?: string; lastResult?: string; lastError?: string;
+};
+export async function entraConnections(): Promise<EntraConnection[]> {
+  const s = await read("entra");
+  return Array.isArray(s?.connections) ? (s.connections as EntraConnection[]) : [];
+}
+export const decryptSetting = dec;

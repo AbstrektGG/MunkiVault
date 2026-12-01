@@ -38,7 +38,11 @@ single sign-on.
 | Checklists | Reusable templates for repeatable work (new starters, patching, firewall changes). Start one for an organization, assign it with a due date and a related system, tick steps (recorded with who and when), comment, add one-off steps, complete when every step is done |
 | Change register | Changes per organization with a CHG number, category (standard, normal, emergency), risk, affected systems, schedule, plan, rollback and outcome. Submit, approve or reject (needs Manage access, never your own change), start, complete, fail or roll back. Editing an approved plan sends it back for approval; standard changes are pre-approved. Every step is on the change's timeline |
 | Groups | Administrators create groups (for example Helpdesk, Network team) and add people; changing someone's groups changes their access everywhere at once |
-| Settings | One page for administrators with tabs: Overview, Users, Groups, Roles, Single sign-on, Security, Audit log and System (key status, database size and version, how it is installed) |
+| Settings | One page for administrators with tabs: Overview, Users, Groups, Roles, Single sign-on, Security, Integrations, Audit log and System (key status, database size and version, how it is installed) |
+| Keeper import | Tools, Import: upload a Keeper JSON (best) or CSV export into any vault you can edit, including My vault. Shows what it will create first, keeps Keeper's folders (inside an optional "Keeper import" folder), maps logins (with one-time codes), SSH keys, cards, bank accounts, secure notes, licences, Wi-Fi, contacts and database/server logins to matching entry types, and skips records already there. Sensitive fields with no matching field go into an extra encrypted Secret entry |
+| Breached passwords | Optional (Settings, Integrations). Checks stored passwords against Have I Been Pwned's Pwned Passwords using its k-anonymity range API: only the first 5 characters of the SHA-1 hash are sent, with padded responses. Daily, and again after a password changes. Breached passwords are flagged on Password health |
+| Alerts | Microsoft Teams (Workflows or incoming webhook, Adaptive Card), Slack (incoming webhook) and email (SMTP). A daily summary of what is expired or due, changes waiting for approval, and an email to whoever is assigned a checklist. Personal vaults are never included. Test buttons per channel; the last delivery problem is shown in Settings |
+| Entra ID app registrations | One connection per tenant (Settings, Integrations). Daily, MunkiVault reads app registrations with Microsoft Graph and keeps an Azure service principal entry for each one that has a client secret or certificate, with the next expiry date and a table of every credential, so they appear on Expirations, the dashboard and the daily summary. Re-syncs update the same entries and keep your own notes and any secret value you stored |
 | Single sign-on | OpenID Connect (Microsoft Entra ID, Google Workspace, Okta, Keycloak, Authentik) alongside local accounts, set up and tested under Settings, Single sign-on |
 | Audit log | Sign-ins, reveals, changes, access changes and RDP downloads, with actor and IP |
 | Search | Across systems, credentials, certificates and documents you can access. Secrets are never searched |
@@ -128,6 +132,25 @@ Notes:
 | `OIDC_NAME` | Label on the sign-in button |
 | `OIDC_ALLOWED_DOMAINS` | Comma separated email domains allowed through SSO. Empty allows any |
 | `OIDC_AUTO_PROVISION` | `true` creates an account on first SSO sign-in, `false` requires an administrator to add the user first |
+
+### Integrations
+
+All set up under Settings, Integrations. Scheduled work (the daily summary, breach checks and Entra
+sync) runs inside the app every few minutes; set `MUNKIVAULT_JOBS=off` to stop it, for example on a
+second copy of the app pointing at the same database. The daily summary goes out at the hour you
+choose in the server's timezone (`TZ`).
+
+The server needs outbound HTTPS to whatever you turn on: your Teams or Slack webhook host, your SMTP
+server, `api.pwnedpasswords.com`, `login.microsoftonline.com` and `graph.microsoft.com`. Requests go
+direct (an `HTTPS_PROXY` setting is not used). If your network inspects TLS, put its root CA in
+`certs/` as for npm.
+
+For Entra ID: register an app (single tenant), add the Microsoft Graph application permission
+`Application.Read.All` and grant admin consent, create a client secret, then add the tenant ID,
+client ID and secret as a connection. Apps deleted in Entra ID keep their entries in MunkiVault;
+delete them yourself when you no longer need them. `ENTRA_LOGIN_URL` and `ENTRA_GRAPH_URL` change the
+endpoints for national clouds (for example `https://login.microsoftonline.us` and
+`https://graph.microsoft.us`).
 
 ### Single sign-on with Microsoft Entra ID
 

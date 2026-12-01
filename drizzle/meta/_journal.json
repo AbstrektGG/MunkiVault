@@ -99,6 +99,13 @@
       "when": 1796101342408,
       "tag": "0013_entry_icons",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796103601092,
+      "tag": "0014_integrations",
+      "breakpoints": true
     }
   ]
 }

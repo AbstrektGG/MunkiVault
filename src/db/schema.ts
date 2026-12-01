@@ -354,3 +354,25 @@ export const entryIcons = pgTable("entry_icons", {
   color: text("color"),
   imageId: uuid("image_id").references(() => iconImages.id, { onDelete: "set null" }),
 }, (t) => [primaryKey({ columns: [t.kind, t.entityId] }), index("entry_icons_org_idx").on(t.orgId)]);
+
+// Result of the last breached-password check for one secret field. `cipherHash` is a SHA-256 of the
+// stored ciphertext, so a changed password is checked again; the password itself is never stored here.
+export const breachChecks = pgTable("breach_checks", {
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  field: text("field").notNull(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  cipherHash: text("cipher_hash").notNull(),
+  count: integer("count").notNull(),
+  checkedAt: ts("checked_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.kind, t.entityId, t.field] }), index("breach_checks_org_idx").on(t.orgId)]);
+
+// Entries created by an integration, keyed by the outside system's id, so a sync updates them instead of adding copies.
+export const integrationLinks = pgTable("integration_links", {
+  source: text("source").notNull(), // for example "entra:<connection id>"
+  externalId: text("external_id").notNull(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.source, t.externalId] }), index("integration_links_entity_idx").on(t.kind, t.entityId)]);

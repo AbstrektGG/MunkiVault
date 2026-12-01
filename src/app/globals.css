@@ -569,3 +569,13 @@ input[type="checkbox"], input[type="range"] { accent-color: var(--mv-accent); }
 .icon-button { display: inline-grid; place-items: center; padding: 2px; border: 1px dashed transparent; border-radius: var(--mv-radius-sm); background: none; color: inherit; cursor: pointer; }
 .icon-button:hover { border-color: var(--mv-border); background: var(--mv-surface-2); }
 .ico-img { border-radius: 3px; object-fit: contain; flex: none; }
+
+/* Integrations */
+.text-danger { color: var(--mv-danger); }
+.sub-head { margin: 18px 0 10px; font-size: 14px; }
+.fold { margin-top: 12px; border-top: 1px solid var(--mv-border); padding-top: 10px; }
+.fold > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; margin-bottom: 10px; }
+.fold ol { padding-left: 1.3em; display: grid; gap: 6px; margin-bottom: 8px; }
+.import-summary dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+.import-summary dt { color: var(--mv-text-muted); }
+ol.plain-list.numbered { list-style: decimal; padding-left: 1.3em; display: grid; gap: 4px; }

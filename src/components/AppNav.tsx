@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   Building2, CalendarClock, KeyRound, LayoutDashboard, LockKeyhole, LogOut, PanelLeftClose, PanelLeftOpen,
-  Settings, Timer, UserCog, ListChecks, ClipboardList, HeartPulse,
+  Import, Settings, Timer, UserCog, ListChecks, ClipboardList, HeartPulse,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { Logo } from "./Logo";
@@ -64,6 +64,7 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
         </Section>
         <Section title="Tools" collapsed={collapsed}>
           <Item href="/generator" icon={<KeyRound size={16} />} label="Password generator" collapsed={collapsed} />
+          <Item href="/import" icon={<Import size={16} />} label="Import" collapsed={collapsed} />
         </Section>
         {user.isAdmin ? (
           <Section title="Administration" collapsed={collapsed}>

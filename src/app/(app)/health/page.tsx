@@ -5,11 +5,14 @@ import { isOld, passwordHealth, type HealthRow } from "@/lib/health";
 import { ITEM_TYPES } from "@/lib/entities";
 import { OLD_AFTER_DAYS } from "@/lib/password-health";
 import { Empty, PageHead } from "@/components/server";
+import { ActionForm, Submit } from "@/components/ui";
+import { breachSettings } from "@/lib/settings";
+import { checkMyBreachesAction } from "@/app/integration-actions";
 
 export const metadata = { title: "Password health" };
 
-const FILTERS = [["all", "All issues"], ["weak", "Weak"], ["reused", "Reused"], ["old", "Old"], ["expired", "Expired"]] as const;
-const issues = (r: HealthRow) => [r.weak ? "weak" : "", r.reusedWith.length ? "reused" : "", isOld(r) ? "old" : "", r.expired ? "expired" : ""].filter(Boolean);
+const FILTERS = [["all", "All issues"], ["breached", "Breached"], ["weak", "Weak"], ["reused", "Reused"], ["old", "Old"], ["expired", "Expired"]] as const;
+const issues = (r: HealthRow) => [r.breaches ? "breached" : "", r.weak ? "weak" : "", r.reusedWith.length ? "reused" : "", isOld(r) ? "old" : "", r.expired ? "expired" : ""].filter(Boolean);
 
 export default async function HealthPage({ searchParams }: { searchParams: Promise<{ show?: string; org?: string }> }) {
   const user = await requireUser();
@@ -19,7 +22,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   // Only vaults where this person may use secrets: the report reads every password in them.
   const usable = orgs.filter((o) => perms[o.id]?.includes("reveal"));
   const scope = usable.filter((o) => !sp.org || o.id === sp.org);
-  const rows = await passwordHealth(scope.map((o) => o.id));
+  const [rows, breach] = await Promise.all([passwordHealth(scope.map((o) => o.id)), breachSettings()]);
   await audit(user, "health.viewed", { entityType: "health", entityId: user.id, detail: `${rows.length} passwords in ${scope.length} vault(s)`, dedupeMinutes: 10 });
   const show = FILTERS.some(([k]) => k === sp.show) ? sp.show! : "all";
   const flagged = rows.filter((r) => issues(r).length);
@@ -47,6 +50,14 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
         </form>
       </PageHead>
       <p className="muted">Checks every stored password in vaults where you can use secrets. Passwords are compared in memory on the server and never shown here. Old means not changed for more than {OLD_AFTER_DAYS} days.</p>
+      <div className="row muted small">
+        {breach.enabled ? (
+          <>
+            <span>Breach check: {rows.filter((r) => r.breaches !== null).length} of {rows.length} passwords checked against Have I Been Pwned.</span>
+            <ActionForm action={checkMyBreachesAction.bind(null, sp.org ?? "")} className="row"><Submit className="btn btn-sm">Check now</Submit></ActionForm>
+          </>
+        ) : <span>Breached password checking is off.{user.role === "admin" ? <> Turn it on under <Link href="/admin/integrations#breaches">Settings, Integrations</Link>.</> : " An administrator can turn it on."}</span>}
+      </div>
       <div className="grid-stats">
         <div className={`card stat health-score ${score >= 90 ? "good" : score >= 70 ? "fair" : "poor"}`}><div className="value">{score}%</div><div className="label">{healthy} of {rows.length} healthy</div></div>
         {FILTERS.slice(1).map(([k, l]) => (
@@ -65,6 +76,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 <td className="primary"><Link href={`/orgs/${r.orgId}/${r.kind}/${r.id}`}>{r.name}</Link>{r.kind === "items" ? <div className="muted small">{fieldLabel(r)}</div> : null}</td>
                 <td>{r.orgName}</td>
                 <td><div className="row" style={{ gap: 4 }}>
+                  {r.breaches ? <span className="badge badge-expired" title="Seen in data breaches according to Have I Been Pwned. Change it.">Breached: seen {r.breaches.toLocaleString("en-AU")} time{r.breaches === 1 ? "" : "s"}</span> : null}
                   {r.weak ? <span className="badge badge-expired" title={`About ${r.bits} bits`}>Weak: {r.weak.toLowerCase()}</span> : null}
                   {r.reusedWith.length ? <span className="badge badge-warning" title={r.reusedWith.join("\n")}>Reused in {r.reusedWith.length} other place{r.reusedWith.length === 1 ? "" : "s"}</span> : null}
                   {isOld(r) ? <span className="badge">Old</span> : null}

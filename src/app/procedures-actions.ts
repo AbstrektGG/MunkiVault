@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { later, notifyChangeSubmitted, notifyChecklistAssigned } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
@@ -94,6 +95,7 @@ export async function startRunAction(_prev: FormState, form: FormData): Promise<
     }).returning({ id: checklistRuns.id });
     id = row.id;
     await audit(user, "checklist.started", { orgId, entityType: "checklist_runs", entityId: id, detail: name });
+    if (assigneeId) { const runId = id; later(() => notifyChecklistAssigned(runId, user.id)); }
   } catch (err) { if (isRedirect(err)) throw err; return fail(err); }
   redirect(`/checklists/${id}`);
 }
@@ -161,6 +163,7 @@ export async function updateRunDetailsAction(runId: string, _prev: FormState, fo
     }
     if (assigneeId && !isUuid(assigneeId)) return { error: "Unknown assignee." };
     await db.update(checklistRuns).set({ assetId: assetId || null, assigneeId: assigneeId || null, dueDate: dateOrNull(str(form, "dueDate"), "Due date") }).where(eq(checklistRuns.id, runId));
+    if (assigneeId && assigneeId !== run.assigneeId) later(() => notifyChecklistAssigned(runId, user.id));
     await audit(user, "checklist.updated", { orgId: run.orgId, entityType: "checklist_runs", entityId: runId, detail: run.name });
     revalidatePath(`/checklists/${runId}`);
     return { ok: "Saved." };
@@ -215,6 +218,7 @@ export async function saveChangeAction(changeId: string | null, orgIdIn: string,
         f === "scheduledStart" || f === "scheduledEnd" ? !sameTime(existing![f], values[f])
           : f === "assetIds" ? existing!.assetIds.slice().sort().join() !== values.assetIds.slice().sort().join() : existing![f] !== values[f]);
       await db.update(changes).set({ ...values, updatedAt: new Date(), ...(planChanged ? { status: "submitted", approverId: null, approvedAt: null } : {}) }).where(eq(changes.id, existing.id));
+      if (planChanged) { const cid = existing.id; later(() => notifyChangeSubmitted(cid)); }
       await audit(user, "change.updated", { orgId, entityType: "changes", entityId: existing.id, detail: `${changeRef(existing.ref)}: ${title}${planChanged ? " (plan changed after approval, sent back for approval)" : ""}` });
     } else {
       const [row] = await db.insert(changes).values({ ...values, orgId, createdBy: user.id, ownerId: values.ownerId ?? user.id }).returning({ id: changes.id, ref: changes.ref });
@@ -244,6 +248,7 @@ export async function transitionChangeAction(changeId: string, to: string, _prev
       ...(["completed", "failed", "rolled_back"].includes(to) ? { completedAt: now } : {}),
       ...(to === "completed" || to === "failed" || to === "rolled_back") && comment && !c.outcome ? { outcome: comment } : {},
     }).where(eq(changes.id, c.id));
+    if (to === "submitted") later(() => notifyChangeSubmitted(c.id));
     await audit(user, "change.status", { orgId: c.orgId, entityType: "changes", entityId: c.id, detail: `${changeRef(c.ref)}: ${c.status} -> ${to}${comment ? `. ${comment}` : ""}` });
     revalidatePath(`/registers/${c.id}`);
     return { ok: "Updated." };
