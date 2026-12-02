@@ -17,7 +17,7 @@ export type FieldDef = {
   placeholder?: string;
   multiline?: boolean; // secrets such as private keys
   copy?: boolean; // offered as "Copy <label>" in the right-click menu
-  expiry?: boolean; // tracked on the Expirations page
+  expiry?: boolean; // tracked in the dashboard's expirations
 };
 
 export type EntityDef = {

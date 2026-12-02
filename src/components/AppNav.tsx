@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  Building2, CalendarClock, KeyRound, LayoutDashboard, LockKeyhole, LogOut, PanelLeftClose, PanelLeftOpen,
-  Import, Settings, Timer, UserCog, ListChecks, ClipboardList, HeartPulse, Trash2,
+  BookOpen, Building2, KeyRound, LayoutDashboard, LockKeyhole, LogOut, PanelLeftClose, PanelLeftOpen,
+  Settings, Timer, UserCog, ListChecks, ClipboardList, Trash2,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions";
 import { Logo } from "./Logo";
@@ -49,27 +49,22 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
         </button>
       </div>
       <div className="nav-scroll">
-        <Section title="Overview" collapsed={collapsed}>
+        <nav className="nav" aria-label="Vault">
           <Item href="/" exact icon={<LayoutDashboard size={16} />} label="Dashboard" collapsed={collapsed} />
-          <Item href="/expirations" icon={<CalendarClock size={16} />} label="Expirations" collapsed={collapsed} />
-        </Section>
-        <Section title="Vault" collapsed={collapsed}>
           <Item href={`/orgs/${vaultId}`} icon={<LockKeyhole size={16} />} label="My vault" collapsed={collapsed} />
           <Item href="/orgs" exact icon={<Building2 size={16} />} label="Organizations" collapsed={collapsed} />
           <Item href="/authenticator" icon={<Timer size={16} />} label="Authenticator" collapsed={collapsed} />
-          <Item href="/health" icon={<HeartPulse size={16} />} label="Password health" collapsed={collapsed} />
-          <Item href="/trash" icon={<Trash2 size={16} />} label="Recycle bin" collapsed={collapsed} />
-        </Section>
-        <Section title="Procedures" collapsed={collapsed}>
+        </nav>
+        <Section title="Documentation" collapsed={collapsed}>
           <Item href="/checklists" icon={<ListChecks size={16} />} label="Checklists" collapsed={collapsed} />
           <Item href="/registers" icon={<ClipboardList size={16} />} label="Registers" collapsed={collapsed} />
+          <Item href="/runbooks" icon={<BookOpen size={16} />} label="Runbooks" collapsed={collapsed} />
         </Section>
         <Section title="Tools" collapsed={collapsed}>
           <Item href="/generator" icon={<KeyRound size={16} />} label="Password generator" collapsed={collapsed} />
-          <Item href="/import" icon={<Import size={16} />} label="Import" collapsed={collapsed} />
         </Section>
         {user.isAdmin ? (
-          <Section title="Administration" collapsed={collapsed}>
+          <Section title="Admin" collapsed={collapsed}>
             <Item href="/admin" icon={<Settings size={16} />} label="Settings" collapsed={collapsed} />
           </Section>
         ) : null}
@@ -82,6 +77,7 @@ export function AppNav({ user, vaultId, initialCollapsed }: { user: { name: stri
         <div className="user-menu-panel" role="menu">
           <div className="menu-theme"><span className="muted small">Theme</span><ThemeSwitch compact /></div>
           <Link href="/account" role="menuitem"><UserCog size={15} />Account</Link>
+          <Link href="/trash" role="menuitem"><Trash2 size={15} />Recycle bin</Link>
           <form action={logoutAction}><button type="submit" role="menuitem"><LogOut size={15} />Sign out</button></form>
         </div>
       </div>

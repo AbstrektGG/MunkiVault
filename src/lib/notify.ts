@@ -117,7 +117,7 @@ export async function sendDigest(): Promise<{ sent: boolean; count: number; resu
     text: expired ? `${expired} already expired.` : undefined,
     items: shown.map((e) => ({ label: `${e.name} (${e.what})`, detail: `${e.orgName}, ${e.days < 0 ? `expired ${-e.days} day${e.days === -1 ? "" : "s"} ago` : e.days === 0 ? "expires today" : `${e.days} day${e.days === 1 ? "" : "s"} left`}`, href: `/orgs/${e.orgId}/${e.kind}/${e.id}` })),
     more: list.length - shown.length || undefined,
-    link: { label: "Open Expirations", href: "/expirations" },
+    link: { label: "Open the Dashboard", href: "/#expirations" },
   }, { settings: s });
   return { sent: true, count: list.length, results };
 }

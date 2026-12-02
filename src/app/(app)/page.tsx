@@ -11,6 +11,7 @@ import { requireUser } from "@/lib/auth";
 import { accessibleOrgs } from "@/lib/access";
 import { upcomingExpirations } from "@/lib/expirations";
 import { Empty, ExpiryBadge, PageHead, fmtDate } from "@/components/server";
+import { HeartPulse } from "lucide-react";
 
 export const metadata = { title: "Dashboard" };
 
@@ -18,15 +19,20 @@ export const metadata = { title: "Dashboard" };
 const CAP = 5;
 const more = (n: number, href: string, label = "View all") => n > CAP ? <Link href={href} className="small">{label}</Link> : null;
 
-export default async function Dashboard() {
+// The expirations window choices; the dashboard lists everything expired or due inside the chosen one.
+const WINDOWS = [30, 60, 90, 365];
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const user = await requireUser();
+  const requested = Number((await searchParams).days);
+  const days = WINDOWS.includes(requested) ? requested : 60;
   const orgs = await accessibleOrgs(user);
   const ids = orgs.map((o) => o.id);
   const count = async (t: typeof assets | typeof credentials | typeof certificates | typeof documents) =>
     ids.length ? db.$count(t, inArray(t.orgId, ids)) : 0;
   const [nAssets, nCreds, nCerts, nDocs, expiring] = await Promise.all([
     count(assets), count(credentials), count(certificates), count(documents),
-    upcomingExpirations(orgs, 60),
+    upcomingExpirations(orgs, days),
   ]);
   const shared = orgs.filter((o) => !o.ownerId).map((o) => o.id);
   const soon = new Date(Date.now() + 14 * 86_400_000);
@@ -47,12 +53,14 @@ export default async function Dashboard() {
   ) : <Empty title={empty} />;
   const stats: [string, number, string][] = [
     ["Organizations", orgs.filter((o) => !o.ownerId).length, "/orgs"], ["Systems", nAssets, "/orgs"], ["Credentials", nCreds, "/orgs"],
-    ["Certificates", nCerts, "/expirations"], ["Documents", nDocs, "/orgs"],
-    ["Expiring within 60 days", expiring.length, "/expirations"],
+    ["Certificates", nCerts, "/#expirations"], ["Documents", nDocs, "/orgs"],
+    [`Expiring within ${days === 365 ? "a year" : `${days} days`}`, expiring.length, "/#expirations"],
   ];
   return (
     <div className="stack">
-      <PageHead eyebrow="Dashboard" title={`Welcome, ${user.name.split(" ")[0]}`} sub="What is due, what you use most, and what needs your attention." />
+      <PageHead eyebrow="Dashboard" title={`Welcome, ${user.name.split(" ")[0]}`} sub="What is due, what you use most, and what needs your attention.">
+        <Link href="/health" className="btn"><HeartPulse size={15} />Password health</Link>
+      </PageHead>
       {!orgs.some((o) => !o.ownerId) ? (
         <div className="card"><Empty title="No organizations yet">
           {user.role === "admin"
@@ -66,13 +74,18 @@ export default async function Dashboard() {
               <Link key={label} href={href} className="card stat"><div className="value">{value}</div><div className="label">{label}</div></Link>
             ))}
           </div>
-          <section className="card">
-            <div className="card-head"><h2>Expiring soon</h2>{more(expiring.length, "/expirations", `View all ${expiring.length}`)}</div>
+          <section className="card" id="expirations">
+            <div className="card-head">
+              <h2>Expirations</h2>
+              <span className="input-row" style={{ gap: 6 }}>
+                {WINDOWS.map((w) => <Link key={w} href={`/?days=${w}#expirations`} scroll={false} className={`btn btn-sm${w === days ? " btn-primary" : ""}`}>{w === 365 ? "1 year" : `${w} days`}</Link>)}
+              </span>
+            </div>
             {expiring.length ? (
-              <div className="table-wrap"><table>
+              <div className="table-wrap" style={{ maxHeight: 440, overflowY: "auto" }}><table>
                 <thead><tr><th>Item</th><th>Type</th><th>Organization</th><th>Date</th><th>Status</th></tr></thead>
                 <tbody>
-                  {expiring.slice(0, CAP).map((e) => (
+                  {expiring.map((e) => (
                     <tr key={`${e.kind}-${e.id}`}>
                       <td className="primary"><Link href={`/orgs/${e.orgId}/${e.kind}/${e.id}`}>{e.name}</Link></td>
                       <td>{e.what}</td>
@@ -83,7 +96,7 @@ export default async function Dashboard() {
                   ))}
                 </tbody>
               </table></div>
-            ) : <Empty title="Nothing expires in the next 60 days" />}
+            ) : <Empty title={`Nothing expired or expiring in the next ${days === 365 ? "year" : `${days} days`}`} />}
           </section>
           <div className="grid-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
             <section className="card"><div className="card-head"><h2>Favourites</h2>{more(favs.length, "/favourites")}</div>{refList(favs, "Star an entry to keep it here")}</section>

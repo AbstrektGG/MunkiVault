@@ -130,7 +130,7 @@ export default async function IntegrationsPage() {
         <h2>Microsoft Entra ID app registrations</h2>
         <p className="muted" style={{ margin: "4px 0 10px" }}>
           Keeps an Azure service principal entry for every app registration that has a client secret or certificate, with the next expiry date, so they show on
-          Expirations, the dashboard and the daily summary. Add one connection per tenant. Syncs daily. Secret values are never read; any you store yourself are kept.
+          the dashboard's expirations and the daily summary. Add one connection per tenant. Syncs daily. Secret values are never read; any you store yourself are kept.
         </p>
         <details className="fold">
           <summary>How to set up the app registration</summary>

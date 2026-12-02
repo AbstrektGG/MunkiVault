@@ -6,7 +6,7 @@ import { createEntry, getEntry, snapshotOf, updateEntry, type Values } from "./s
 import { entraConnections, decryptSetting, readSetting, writeSetting, type EntraConnection } from "./settings";
 
 // Reads app registrations from Microsoft Entra ID with Microsoft Graph and keeps one "Azure service principal"
-// entry per app, with its secret and certificate expiry dates, so they show on Expirations and in alerts.
+// entry per app, with its secret and certificate expiry dates, so they show in the dashboard's expirations and in alerts.
 // Needs an app registration with the Application.Read.All application permission (admin consented).
 // Graph never returns secret values, so stored client secrets are left alone.
 

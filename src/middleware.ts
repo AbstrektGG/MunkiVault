@@ -4,12 +4,25 @@ import { NextResponse, type NextRequest } from "next/server";
 // through our own MunkiWho tenant while signed in, and adds this header with a secret only the two
 // of them know (MunkiSee: api/src/services/vaultDemo.js). Any request without it gets a plain 404.
 //
-// Does nothing on a normal install (MUNKIVAULT_DEMO is not "on").
+// The gate does nothing on a normal install (MUNKIVAULT_DEMO is not "on").
+//
+// Also sends the old Expirations page, now part of the Dashboard, to its place there.
 export function middleware(req: NextRequest) {
-  if (process.env.MUNKIVAULT_DEMO !== "on") return NextResponse.next();
-  const secret = process.env.MUNKIVAULT_DEMO_GATE_SECRET ?? "";
-  if (secret.length >= 32 && sameText(req.headers.get("x-munkivault-demo-gate") ?? "", secret)) return NextResponse.next();
-  return new NextResponse("Not found", { status: 404, headers: { "content-type": "text/plain" } });
+  if (process.env.MUNKIVAULT_DEMO === "on") {
+    const secret = process.env.MUNKIVAULT_DEMO_GATE_SECRET ?? "";
+    if (!(secret.length >= 32 && sameText(req.headers.get("x-munkivault-demo-gate") ?? "", secret))) {
+      return new NextResponse("Not found", { status: 404, headers: { "content-type": "text/plain" } });
+    }
+  }
+  if (req.nextUrl.pathname === "/expirations") {
+    const to = req.nextUrl.clone();
+    const days = Number(to.searchParams.get("days"));
+    to.pathname = "/";
+    to.search = Number.isInteger(days) && days > 0 ? `?days=${days}` : "";
+    to.hash = "expirations";
+    return NextResponse.redirect(to, 308);
+  }
+  return NextResponse.next();
 }
 
 /** Compares in time that does not depend on where the first difference is. */
