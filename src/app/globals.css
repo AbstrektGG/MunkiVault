@@ -390,7 +390,7 @@ span.tree-toggle { cursor: default; }
 .card { background: var(--mv-surface); border: 1px solid var(--mv-border); border-radius: var(--mv-radius-lg); box-shadow: var(--mv-shadow-card); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--mv-border); }
 .card-head h2, .card-head h3 { font-size: 15px; font-weight: 800; letter-spacing: -0.015em; }
-.card-head a { font-size: 11px; font-weight: 700; color: var(--mv-accent); }
+.card-head a:not(.btn) { font-size: 11px; font-weight: 700; color: var(--mv-accent); }
 .card-body { padding: 18px; }
 .stat { padding: 16px 18px; display: block; color: var(--mv-text); transition: border-color 0.15s; }
 .stat:hover { text-decoration: none; border-color: var(--mv-border-strong); }
