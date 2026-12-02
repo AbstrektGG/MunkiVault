@@ -121,7 +121,7 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
     const common = { id: f.name, name: f.name, required: f.required && f.kind !== "secret", className: f.mono ? "mono" : undefined, placeholder: f.placeholder };
     switch (f.kind) {
       case "markdown":
-        return <MarkdownEditor name={f.name} defaultValue={String(value)} rows={kind === "documents" ? 22 : 8} />;
+        return <MarkdownEditor name={f.name} defaultValue={String(value)} rows={kind === "documents" ? 22 : 8} orgId={orgId} />;
       case "textarea":
         return <textarea {...common} rows={4} defaultValue={String(value)} />;
       case "code":
