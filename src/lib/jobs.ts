@@ -5,6 +5,7 @@ import { digestDue, markDigest, sendDigest } from "./notify";
 import { breachSettings, entraConnections, readSetting, writeSetting } from "./settings";
 import { checkLicence, licenceCheckDue } from "./licence";
 import { checkForUpdates, updateCheckDue } from "./updates";
+import { applyRetention } from "./trash";
 import { demoResetDue, isDemo, resetDemo } from "./demo";
 
 // Background work, run inside the app process every few minutes: the licence check-in (every 12 hours),
@@ -32,6 +33,14 @@ export async function runDueJobs(now = new Date()) {
     if (await updateCheckDue(now.getTime())) {
       const u = await checkForUpdates();
       if (u.error) console.warn("MunkiVault update check:", u.error);
+    }
+
+    // Recycle bin and version history retention, once a day.
+    const kept = (await readSetting<{ lastRetentionRun?: string }>("jobs_state")) ?? {};
+    if (!kept.lastRetentionRun || now.getTime() - Date.parse(kept.lastRetentionRun) > DAY) {
+      await writeSetting("jobs_state", { ...kept, lastRetentionRun: now.toISOString() }, null);
+      const r = await applyRetention(now);
+      if (r.purged || r.versions) console.log(`MunkiVault retention: ${r.purged} removed from the recycle bin, ${r.versions} old versions removed`);
     }
 
     const day = await digestDue(now);

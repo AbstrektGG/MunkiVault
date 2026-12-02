@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <header className="topbar">
           <form action={withBase("/search")} className="search" role="search">
             <Search size={15} />
-            <input type="search" name="q" placeholder="Search systems, credentials, certificates, documents" aria-label="Search" />
+            <input type="search" name="q" placeholder="Search systems, credentials, certificates, documents and tags" aria-label="Search" />
           </form>
         </header>
         <div className="content">{children}</div>

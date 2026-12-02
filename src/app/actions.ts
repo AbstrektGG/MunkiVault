@@ -249,7 +249,7 @@ export async function deleteEntryAction(kindRaw: string, orgId: string, id: stri
   const existing = await getEntry(kind, orgId, id);
   if (existing) {
     await deleteEntry(kind, existing, user.id);
-    await audit(user, `${kind}.deleted`, { orgId, entityType: kind, entityId: id, detail: existing.name });
+    await audit(user, `${kind}.deleted`, { orgId, entityType: kind, entityId: id, detail: `${existing.name} (moved to the recycle bin)` });
     if (existing.folderId) redirect(`/orgs/${orgId}/folders/${existing.folderId}`);
   }
   redirect(`/orgs/${orgId}/${kind}`);

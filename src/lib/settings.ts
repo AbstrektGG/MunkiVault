@@ -109,3 +109,23 @@ export async function entraConnections(): Promise<EntraConnection[]> {
   return Array.isArray(s?.connections) ? (s.connections as EntraConnection[]) : [];
 }
 export const decryptSetting = dec;
+
+// ---------- Retention ----------
+
+// How long the recycle bin and version history keep things. null means no limit. Applied daily, and when
+// saved (lib/trash.ts applyRetention). The newest version of every entry is always kept.
+export type RetentionSettings = {
+  binDays: number | null;            // days a deleted entry waits in the recycle bin
+  binMaxItems: number | null;        // most entries the bin holds per organization; the oldest go first
+  historyDays: number | null;        // days older versions are kept
+  historyMaxVersions: number | null; // most versions kept per entry
+};
+
+export const RETENTION_DEFAULTS: RetentionSettings = { binDays: 30, binMaxItems: 1000, historyDays: null, historyMaxVersions: null };
+
+export async function retentionSettings(): Promise<RetentionSettings> {
+  const v = await read("retention");
+  if (!v) return { ...RETENTION_DEFAULTS };
+  const n = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x > 0 ? x : null);
+  return { binDays: n(v.binDays), binMaxItems: n(v.binMaxItems), historyDays: n(v.historyDays), historyMaxVersions: n(v.historyMaxVersions) };
+}

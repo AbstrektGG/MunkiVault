@@ -380,3 +380,31 @@ export const integrationLinks = pgTable("integration_links", {
   entityId: uuid("entity_id").notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.source, t.externalId] }), index("integration_links_entity_idx").on(t.kind, t.entityId)]);
+
+// The recycle bin. A deleted entry's stored row is moved here, secrets still encrypted, and taken out of
+// its table, so nothing that lists or searches the vault sees it. What depends on it by id (tags,
+// attachments, favourites, version history) is left where it is, so restoring puts it all back;
+// emptying the bin, or its retention running out, removes those too. See lib/trash.ts.
+export type TrashLinks = {
+  // A system's linked credentials, in order; or the systems a credential was linked to.
+  credentialIds?: string[];
+  assetIds?: string[];
+  // Certificates and checklists that pointed at a deleted system (their link is cleared on delete).
+  linkedCertificates?: string[];
+  checklistRuns?: string[];
+};
+
+export const trash = pgTable("trash", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  name: text("name").notNull(),
+  type: text("type"),
+  // No foreign key: the folder may be deleted while the entry waits. It is restored to the top level then.
+  folderId: uuid("folder_id"),
+  row: jsonb("row").notNull().$type<Record<string, unknown>>(),
+  links: jsonb("links").notNull().default({}).$type<TrashLinks>(),
+  deletedBy: uuid("deleted_by").references(() => users.id, { onDelete: "set null" }),
+  deletedAt: ts("deleted_at").notNull().defaultNow(),
+}, (t) => [index("trash_org_idx").on(t.orgId, t.deletedAt), uniqueIndex("trash_entity_idx").on(t.kind, t.entityId)]);

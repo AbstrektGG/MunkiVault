@@ -5,13 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown, ChevronRight, ChevronsDownUp, Copy, Eye, ExternalLink, FolderPlus, Globe, KeyRound, MonitorUp, Pencil,
-  Palette, Plus, RefreshCw, Search, Star, Timer, User,
+  Palette, Plus, RefreshCw, Search, Star, Timer, Trash2, User,
 } from "lucide-react";
 import { entryInfoAction, loadTreeAction, type EntryInfo } from "@/app/actions";
 import type { OrgTree } from "@/lib/folders";
 import { CATALOG, DEFAULT_FAVOURITES } from "@/lib/entities";
 import { catalogHref, copyPlain, copySecret, openAddEntry, openIconPicker, readFavourites, toast, viewSecret, type Target } from "./commands";
 import { toggleFavouriteAction } from "@/app/extras-actions";
+import { restoreTrashAction, trashEntryAction } from "@/app/trash-actions";
 import { EntryIcon, FolderIcon, OrgIcon } from "./icons";
 
 type Vault = { id: string; name: string; kind: string; perms: string[] };
@@ -66,6 +67,26 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
   const orgId = routeOrg ?? (chosen && vaults.some((v) => v.id === chosen) ? chosen : personalId);
   const vault = vaults.find((v) => v.id === orgId)!;
   const canEdit = vault.perms.includes("edit");
+  const canDelete = vault.perms.includes("delete");
+
+  // Delete from the right-click menu: to the recycle bin, with Undo straight away.
+  async function trashEntry(kind: string, id: string, name: string) {
+    if (!window.confirm(`Move "${name}" to the recycle bin? It can be restored from there.`)) return;
+    const r = await trashEntryAction(orgId, kind, id);
+    if (r.error || !r.trashId) { toast(r.error ?? "Could not delete.", "error"); return; }
+    window.dispatchEvent(new Event("mv:tree-refresh"));
+    if (pathname.includes(id)) router.push(`/orgs/${orgId}`); else router.refresh();
+    toast(`"${name}" moved to the recycle bin`, "ok", {
+      label: "Undo",
+      run: async () => {
+        const u = await restoreTrashAction(r.trashId!);
+        if (u.error) { toast(u.error, "error"); return; }
+        window.dispatchEvent(new Event("mv:tree-refresh"));
+        router.refresh();
+        toast(`"${name}" restored`);
+      },
+    });
+  }
 
   useEffect(() => { if (routeOrg) { setChosen(routeOrg); save(ORG_KEY, routeOrg); } }, [routeOrg]);
 
@@ -259,6 +280,9 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
         <MenuItem icon={<Palette size={15} />} label="Change icon..." disabled={!canEdit}
           onClick={() => openIconPicker({ orgId, kind: n.kind, id: n.id, name: n.name, defaultKey: data?.entries.find((e) => e.id === n.id)?.defaultIcon ?? "document" })} />
         <MenuItem icon={<Pencil size={15} />} label="Edit properties" disabled={!canEdit} href={`${href}/edit`} />
+        <hr />
+        <MenuItem icon={<Trash2 size={15} />} label="Delete..." disabled={!canDelete} title={canDelete ? undefined : "Your role does not include deleting here"}
+          onClick={() => void trashEntry(n.kind, n.id, n.name)} />
       </>
     );
   }

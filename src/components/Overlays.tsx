@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Copy, X } from "lucide-react";
 import { revealForEntryAction } from "@/app/actions";
 import { copyText } from "@/lib/clipboard";
-import { toast, type Field, type Target } from "./commands";
+import { toast, type Field, type Target, type ToastAction } from "./commands";
 import { LiveOtp } from "./LiveOtp";
 
-type Toast = { id: number; text: string; tone: "ok" | "error" };
+type Toast = { id: number; text: string; tone: "ok" | "error"; action?: ToastAction };
 type View = Target & { field: Field; label?: string; multiline?: boolean; value?: string; error?: string; left: number };
 
 const HIDE_AFTER = 30;
@@ -21,10 +21,11 @@ export function Overlays() {
   useEffect(() => {
     let n = 0;
     const onToast = (e: Event) => {
-      const { text, tone } = (e as CustomEvent).detail;
+      const { text, tone, action } = (e as CustomEvent).detail;
       const id = ++n;
-      setToasts((t) => [...t.slice(-2), { id, text, tone }]);
-      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
+      setToasts((t) => [...t.slice(-2), { id, text, tone, action }]);
+      // One with a button stays long enough to use it.
+      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 8000 : 3200);
     };
     const onView = async (e: Event) => {
       const t = (e as CustomEvent).detail as Target & { field: Field; label?: string; multiline?: boolean };
@@ -77,7 +78,14 @@ export function Overlays() {
         ) : null}
       </dialog>
       <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => <div key={t.id} className={`toast toast-${t.tone}`}>{t.text}</div>)}
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast toast-${t.tone}${t.action ? " toast-action" : ""}`}>
+            {t.text}
+            {t.action ? (
+              <button type="button" onClick={() => { setToasts((all) => all.filter((x) => x.id !== t.id)); void t.action!.run(); }}>{t.action.label}</button>
+            ) : null}
+          </div>
+        ))}
       </div>
     </>
   );

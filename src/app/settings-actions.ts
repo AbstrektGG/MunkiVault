@@ -9,6 +9,7 @@ import type { FormState } from "./actions";
 import { checkLicence, saveLicenceKey } from "@/lib/licence";
 import { reasonText } from "@/lib/licence-rules";
 import { checkForUpdates } from "@/lib/updates";
+import { applyRetention } from "@/lib/trash";
 import { blockInDemo, DEMO_REFUSAL, isDemo } from "@/lib/demo";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -115,4 +116,31 @@ export async function checkUpdatesNowAction(_prev: FormState): Promise<FormState
   revalidatePath("/", "layout");
   if (u.error) return { error: `Could not reach the update server: ${u.error}` };
   return { ok: u.available && u.latest ? `Version ${u.latest.version} is available.` : `You are on the latest version (${u.current}).` };
+}
+
+export async function saveRetentionAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
+  const field = (name: string, label: string, max: number): number | null => {
+    if (form.get(`${name}Off`) === "on") return null;
+    const n = Number(form.get(name));
+    if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(`${label} must be a whole number from 1 to ${max.toLocaleString("en")}, or turned off.`);
+    return n;
+  };
+  let s;
+  try {
+    s = {
+      binDays: field("binDays", "Days in the recycle bin", 3650),
+      binMaxItems: field("binMaxItems", "Items in the recycle bin", 100000),
+      historyDays: field("historyDays", "Days of version history", 36500),
+      historyMaxVersions: field("historyMaxVersions", "Versions per entry", 10000),
+    };
+  } catch (err) { return { error: err instanceof Error ? err.message : "Check the values." }; }
+  await writeSetting("retention", s, admin.id);
+  const r = await applyRetention();
+  const words = (v: number | null, unit: string) => (v === null ? "no limit" : `${v.toLocaleString("en")} ${unit}`);
+  await audit(admin, "settings.retention_changed", { detail: `Recycle bin: ${words(s.binDays, "days")}, ${words(s.binMaxItems, "items")}. History: ${words(s.historyDays, "days")}, ${words(s.historyMaxVersions, "versions")}` });
+  revalidatePath("/admin/retention");
+  const done = [r.purged ? `${r.purged} item${r.purged === 1 ? "" : "s"} removed from the recycle bin` : "", r.versions ? `${r.versions} old version${r.versions === 1 ? "" : "s"} removed` : ""].filter(Boolean).join(", ");
+  return { ok: `Saved.${done ? ` Applied now: ${done}.` : " Nothing needed removing yet."}` };
 }

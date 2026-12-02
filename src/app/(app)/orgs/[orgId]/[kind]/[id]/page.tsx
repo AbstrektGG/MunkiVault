@@ -95,7 +95,7 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
           {canEdit ? <Link href={`${base}/edit`} className="btn"><Pencil size={14} />Edit</Link> : null}
           <Link href={`${base}/history`} className="btn"><History size={14} />History</Link>
           {has(perms, "delete") ? (
-            <ConfirmButton action={deleteEntryAction.bind(null, kind, orgId, id)} question={`Delete "${entry.name}"? This cannot be undone from the app.`}>
+            <ConfirmButton action={deleteEntryAction.bind(null, kind, orgId, id)} question={`Move "${entry.name}" to the recycle bin? It can be restored from there.`}>
               <Trash2 size={14} />Delete
             </ConfirmButton>
           ) : null}
