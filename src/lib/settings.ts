@@ -83,6 +83,26 @@ export async function breachSettings(): Promise<BreachSettings> {
   return { enabled: Boolean(s?.enabled) };
 }
 
+// ---------- Password health ----------
+
+// The rules the Password health report judges by (Settings, Password health).
+export type HealthSettings = {
+  oldAfterDays: number | null; // a password unchanged for longer than this is flagged Old; null turns the check off
+  minLength: number;           // a password shorter than this is flagged Weak
+};
+export const HEALTH_DEFAULTS: HealthSettings = { oldAfterDays: 365, minLength: 10 };
+export const MIN_LENGTH_RANGE = [6, 64] as const;
+
+export async function healthSettings(): Promise<HealthSettings> {
+  const s = await read("health");
+  if (!s) return { ...HEALTH_DEFAULTS };
+  const len = Number(s.minLength);
+  return {
+    oldAfterDays: s.oldAfterDays === null ? null : Number.isInteger(s.oldAfterDays) && (s.oldAfterDays as number) > 0 ? (s.oldAfterDays as number) : HEALTH_DEFAULTS.oldAfterDays,
+    minLength: Number.isInteger(len) && len >= MIN_LENGTH_RANGE[0] && len <= MIN_LENGTH_RANGE[1] ? len : HEALTH_DEFAULTS.minLength,
+  };
+}
+
 import type { SmtpConfig, SmtpOAuth } from "./smtp-auth";
 export type { SmtpConfig } from "./smtp-auth";
 export type NotifySettings = {

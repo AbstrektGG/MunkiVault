@@ -5,7 +5,8 @@ import { db } from "@/db";
 import { breachChecks, credentials, items, organizations, revisions } from "@/db/schema";
 import { decryptSecret } from "./crypto";
 import { ITEM_TYPES } from "./entities";
-import { checkPassword, OLD_AFTER_DAYS } from "./password-health";
+import { checkPassword } from "./password-health";
+import { healthSettings } from "./settings";
 import { daysUntil } from "./format";
 
 // Password fields of the additional entry types that the report also checks.
@@ -16,6 +17,8 @@ export type HealthRow = {
   weak?: string; reusedWith: string[]; ageDays: number | null; expired: boolean; bits: number;
   // Times the password appears in known breaches, when it has been checked since it last changed.
   breaches: number | null;
+  // Unchanged for longer than Settings, Password health allows.
+  old: boolean;
 };
 
 export type StoredPassword = { kind: "credentials" | "items"; id: string; orgId: string; name: string; field: string; cipher: string; expiresAt: string | null; createdAt: Date };
@@ -48,6 +51,7 @@ export async function passwordHealth(orgIds: string[]): Promise<HealthRow[]> {
     db.select({ id: organizations.id, name: organizations.name, ownerId: organizations.ownerId }).from(organizations).where(inArray(organizations.id, orgIds)),
     db.select().from(breachChecks).where(inArray(breachChecks.orgId, orgIds)),
   ]);
+  const rules = await healthSettings();
   const breach = new Map(checks.map((c) => [`${c.kind}:${c.entityId}:${c.field}`, c]));
   const orgName = new Map(orgs.map((o) => [o.id, o.ownerId ? "My vault" : o.name]));
 
@@ -73,7 +77,7 @@ export async function passwordHealth(orgIds: string[]): Promise<HealthRow[]> {
     try { plain = decryptSecret(f.cipher); } catch { /* unreadable: reported as weak below */ }
     const fp = createHmac("sha256", pepper).update(plain).digest("hex");
     prints.set(fp, [...(prints.get(fp) ?? []), `${f.kind}:${f.id}:${f.field}`]);
-    const check = plain ? checkPassword(plain) : { bits: 0, weak: true, reason: "Could not be decrypted" };
+    const check = plain ? checkPassword(plain, rules.minLength) : { bits: 0, weak: true, reason: "Could not be decrypted" };
     const since = changed.get(`${f.id}:${f.field}`) ?? f.createdAt;
     return { f, fp, check, ageDays: Math.floor((Date.now() - since.getTime()) / 86_400_000) };
   });
@@ -82,9 +86,9 @@ export async function passwordHealth(orgIds: string[]): Promise<HealthRow[]> {
     kind: f.kind, id: f.id, orgId: f.orgId, orgName: orgName.get(f.orgId) ?? "", name: f.name, field: f.field,
     weak: check.weak ? check.reason : undefined, bits: check.bits,
     reusedWith: (prints.get(fp) ?? []).filter((k) => k !== `${f.kind}:${f.id}:${f.field}`).map((k) => label.get(k)!),
-    ageDays, expired: (daysUntil(f.expiresAt) ?? 1) < 0,
+    ageDays, old: rules.oldAfterDays !== null && ageDays > rules.oldAfterDays, expired: (daysUntil(f.expiresAt) ?? 1) < 0,
     breaches: ((c) => (c && c.cipherHash === cipherHash(f.cipher) ? c.count : null))(breach.get(`${f.kind}:${f.id}:${f.field}`)),
   }));
 }
 
-export const isOld = (r: HealthRow) => (r.ageDays ?? 0) > OLD_AFTER_DAYS;
+export const isOld = (r: HealthRow) => r.old;

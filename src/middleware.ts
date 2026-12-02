@@ -6,13 +6,18 @@ import { NextResponse, type NextRequest } from "next/server";
 //
 // The gate does nothing on a normal install (MUNKIVAULT_DEMO is not "on").
 //
-// Also sends the old Expirations page, now part of the Dashboard, to its place there.
+// Also sends old addresses on: Expirations (now on the Dashboard) and Settings, Retention (now Recycle bin and Version history).
 export function middleware(req: NextRequest) {
   if (process.env.MUNKIVAULT_DEMO === "on") {
     const secret = process.env.MUNKIVAULT_DEMO_GATE_SECRET ?? "";
     if (!(secret.length >= 32 && sameText(req.headers.get("x-munkivault-demo-gate") ?? "", secret))) {
       return new NextResponse("Not found", { status: 404, headers: { "content-type": "text/plain" } });
     }
+  }
+  if (req.nextUrl.pathname === "/admin/retention") {
+    const to = req.nextUrl.clone();
+    to.pathname = "/admin/recycle-bin";
+    return NextResponse.redirect(to, 308);
   }
   if (req.nextUrl.pathname === "/expirations") {
     const to = req.nextUrl.clone();

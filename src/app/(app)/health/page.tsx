@@ -3,10 +3,9 @@ import { requireUser } from "@/lib/auth";
 import { accessibleOrgs, audit, permsForOrgs } from "@/lib/access";
 import { isOld, passwordHealth, type HealthRow } from "@/lib/health";
 import { ITEM_TYPES } from "@/lib/entities";
-import { OLD_AFTER_DAYS } from "@/lib/password-health";
 import { Empty, PageHead } from "@/components/server";
 import { ActionForm, Submit } from "@/components/ui";
-import { breachSettings } from "@/lib/settings";
+import { breachSettings, healthSettings } from "@/lib/settings";
 import { checkMyBreachesAction } from "@/app/integration-actions";
 
 export const metadata = { title: "Password health" };
@@ -22,7 +21,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   // Only vaults where this person may use secrets: the report reads every password in them.
   const usable = orgs.filter((o) => perms[o.id]?.includes("reveal"));
   const scope = usable.filter((o) => !sp.org || o.id === sp.org);
-  const [rows, breach] = await Promise.all([passwordHealth(scope.map((o) => o.id)), breachSettings()]);
+  const [rows, breach, rules] = await Promise.all([passwordHealth(scope.map((o) => o.id)), breachSettings(), healthSettings()]);
   await audit(user, "health.viewed", { entityType: "health", entityId: user.id, detail: `${rows.length} passwords in ${scope.length} vault(s)`, dedupeMinutes: 10 });
   const show = FILTERS.some(([k]) => k === sp.show) ? sp.show! : "all";
   const flagged = rows.filter((r) => issues(r).length);
@@ -49,14 +48,14 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           <button className="btn" type="submit">Show</button>
         </form>
       </PageHead>
-      <p className="muted">Checks every stored password in vaults where you can use secrets. Passwords are compared in memory on the server and never shown here. Old means not changed for more than {OLD_AFTER_DAYS} days.</p>
+      <p className="muted">Checks every stored password in vaults where you can use secrets. Passwords are compared in memory on the server and never shown here. {rules.oldAfterDays !== null ? `Old means not changed for more than ${rules.oldAfterDays} days. ` : ""}Weak includes anything under {rules.minLength} characters.{user.role === "admin" ? <> Change these under <Link href="/admin/password-health">Settings, Password health</Link>.</> : null}</p>
       <div className="row muted small">
         {breach.enabled ? (
           <>
             <span>Breach check: {rows.filter((r) => r.breaches !== null).length} of {rows.length} passwords checked against Have I Been Pwned.</span>
             <ActionForm action={checkMyBreachesAction.bind(null, sp.org ?? "")} className="row"><Submit className="btn btn-sm">Check now</Submit></ActionForm>
           </>
-        ) : <span>Breached password checking is off.{user.role === "admin" ? <> Turn it on under <Link href="/admin/integrations#breaches">Settings, Integrations</Link>.</> : " An administrator can turn it on."}</span>}
+        ) : <span>Breached password checking is off.{user.role === "admin" ? <> Turn it on under <Link href="/admin/password-health#breaches">Settings, Password health</Link>.</> : " An administrator can turn it on."}</span>}
       </div>
       <div className="grid-stats">
         <div className={`card stat health-score ${score >= 90 ? "good" : score >= 70 ? "fair" : "poor"}`}><div className="value">{score}%</div><div className="label">{healthy} of {rows.length} healthy</div></div>

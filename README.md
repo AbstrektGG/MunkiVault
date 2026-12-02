@@ -29,7 +29,7 @@ single sign-on.
 | Password generator | Password (length, character sets, skip misread characters, never repeat, also include, never use), Passphrase (2,048-word list, separator, capitalisation, digits and symbol on the end) and Readable (two words, symbol and number, for temporary passwords). Strength in bits with a time-to-guess estimate, up to 20 at once with copy all, and settings remembered per browser. Runs in the browser; also on every credential form |
 | Version history | Every save is a version. Field level changes, line diffs for Markdown, one click restore |
 | Access control | Per organization, grant a role to a person or to a group. Roles are sets of permissions: View entries, Use secrets (view and copy passwords, keys and one-time codes), Create and edit, Delete, Manage access. Built-in roles: Viewer, Viewer + secrets, Editor, Manager; administrators can add custom roles such as "Edit without secrets". Someone in several groups gets everything those grants allow together, and each organization's Access tab shows exactly who can do what and through which grant |
-| Password health | From the Dashboard. Weak (with the reason), reused, old and expired passwords across every vault you can use secrets in. Passwords are compared in memory and never shown |
+| Password health | From the Dashboard. Settings, Password health sets when a password counts as old (365 days) and the minimum length (10), and turns on the breach check. Weak (with the reason), reused, old and expired passwords across every vault you can use secrets in. Passwords are compared in memory and never shown |
 | Tags, favourites, recently used | Tag any entry and search with `#tag`; star entries (or right-click) to keep them on the dashboard with the entries you opened most recently |
 | Dashboard | Counts, then the five nearest expiries, favourites, recently used entries, your open checklists and changes needing attention. Each list stops at five with View all for the rest |
 | Entry icons | Click an entry's icon (or right-click, Change icon) to pick from about 130 icons and a colour, or upload your own PNG, JPEG, WebP or GIF (up to 100 KB, shared with everyone). Use default puts the type's icon back |
@@ -41,13 +41,13 @@ single sign-on.
 | Groups | Administrators create groups (for example Helpdesk, Network team) and add people; changing someone's groups changes their access everywhere at once |
 | Settings | One page for administrators with tabs: Overview, Users, Groups, Roles, Single sign-on, Security, Integrations, Audit log and System (key status, database size and version, how it is installed) |
 | Keeper import | Organizations, Import: upload a Keeper JSON (best) or CSV export into any vault you can edit, including My vault. Shows what it will create first, keeps Keeper's folders (inside an optional "Keeper import" folder), maps logins (with one-time codes), SSH keys, cards, bank accounts, secure notes, licences, Wi-Fi, contacts and database/server logins to matching entry types, and skips records already there. Sensitive fields with no matching field go into an extra encrypted Secret entry |
-| Breached passwords | Optional (Settings, Integrations). Checks stored passwords against Have I Been Pwned's Pwned Passwords using its k-anonymity range API: only the first 5 characters of the SHA-1 hash are sent, with padded responses. Daily, and again after a password changes. Breached passwords are flagged on Password health |
+| Breached passwords | Optional (Settings, Password health). Checks stored passwords against Have I Been Pwned's Pwned Passwords using its k-anonymity range API: only the first 5 characters of the SHA-1 hash are sent, with padded responses. Daily, and again after a password changes. Breached passwords are flagged on Password health |
 | Alerts | Microsoft Teams (Workflows or incoming webhook, Adaptive Card), Slack (incoming webhook) and email (SMTP, signing in with a password or OAuth 2.0: Microsoft 365 app-only, Google Workspace service account, or any provider's refresh token). A daily summary of what is expired or due, changes waiting for approval, and an email to whoever is assigned a checklist. Personal vaults are never included. Test buttons per channel; the last delivery problem is shown in Settings |
 | Entra ID app registrations | One connection per tenant (Settings, Integrations). Daily, MunkiVault reads app registrations with Microsoft Graph and keeps an Azure service principal entry for each one that has a client secret or certificate, with the next expiry date and a table of every credential, so they appear in the dashboard's expirations and the daily summary. Re-syncs update the same entries and keep your own notes and any secret value you stored |
 | Single sign-on | OpenID Connect (Microsoft Entra ID, Google Workspace, Okta, Keycloak, Authentik) alongside local accounts, set up and tested under Settings, Single sign-on |
 | Audit log | Sign-ins, reveals, changes, access changes and RDP downloads, with actor and IP |
 | Search | Across systems, credentials, certificates, documents and tags you can access. Secrets are never searched |
-| Recycle bin | In the account menu at the bottom of the sidebar. Deleting (from an entry, or Delete in the right-click menu, with Undo) moves it to the recycle bin with its history, tags and attachments. Restore puts it back with its links; Delete forever and Empty recycle bin remove it for good. Settings, Retention sets how long the bin keeps entries and how many, and how long and how many versions history keeps |
+| Recycle bin | In the account menu at the bottom of the sidebar. Deleting (from an entry, or Delete in the right-click menu, with Undo) moves it to the recycle bin with its history, tags and attachments. Restore puts it back with its links; Delete forever and Empty recycle bin remove it for good. Settings, Recycle bin sets how long the bin keeps entries and how many; Settings, Version history sets how long and how many versions are kept |
 
 ## Licensing
 
@@ -191,7 +191,7 @@ Notes:
 
 ### Integrations
 
-All set up under Settings, Integrations. Scheduled work (the daily summary, breach checks and Entra
+Set up under Settings, Integrations (the breach check is under Settings, Password health). Scheduled work (the daily summary, breach checks and Entra
 sync) runs inside the app every few minutes; set `MUNKIVAULT_JOBS=off` to stop it, for example on a
 second copy of the app pointing at the same database. The daily summary goes out at the hour you
 choose in the server's timezone (`TZ`).

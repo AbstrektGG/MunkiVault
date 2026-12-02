@@ -3,30 +3,21 @@ import { asc, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { organizations } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth";
-import { breachCoverage } from "@/lib/breach";
-import { breachSettings, entraConnections, notifySettings, readSetting } from "@/lib/settings";
+import { entraConnections, notifySettings, readSetting } from "@/lib/settings";
 import {
-  checkAllBreachesAction, deleteEntraAction, saveAlertsAction, saveBreachAction, sendDigestNowAction, syncEntraAction, testAlertAction,
+  deleteEntraAction, saveAlertsAction, sendDigestNowAction, syncEntraAction, testAlertAction,
 } from "@/app/integration-actions";
 import { ActionForm, ConfirmButton, Submit } from "@/components/ui";
 import { EntraForm } from "@/components/admin/EntraForm";
 import { SmtpSignIn } from "@/components/admin/SmtpSignIn";
 import { LocalTime } from "@/components/LocalTime";
 import { Fold } from "@/components/Fold";
+import { Switch } from "@/components/admin/Switch";
 
 export const metadata = { title: "Integrations" };
 
 const HOURS = Array.from({ length: 24 }, (_, h) => [h, `${String(h).padStart(2, "0")}:00`] as const);
 
-function Switch({ name, checked, title, help }: { name: string; checked: boolean; title: string; help: string }) {
-  return (
-    <label className="switch-row">
-      <input type="checkbox" role="switch" name={name} defaultChecked={checked} />
-      <span className="switch" aria-hidden />
-      <span><strong>{title}</strong><span className="muted small">{help}</span></span>
-    </label>
-  );
-}
 
 function Stored({ id, label, stored, placeholder, help }: { id: string; label: string; stored: boolean; placeholder: string; help?: string }) {
   return (
@@ -41,12 +32,11 @@ function Stored({ id, label, stored, placeholder, help }: { id: string; label: s
 
 export default async function IntegrationsPage() {
   await requireAdmin();
-  const [n, state, breach, conns, orgs] = await Promise.all([
+  const [n, state, conns, orgs] = await Promise.all([
     notifySettings(), readSetting<{ lastSentAt?: string; lastError?: string; lastErrorAt?: string; lastDigest?: string }>("notifications_state"),
-    breachSettings(), entraConnections(),
+    entraConnections(),
     db.select({ id: organizations.id, name: organizations.name }).from(organizations).where(isNull(organizations.ownerId)).orderBy(asc(organizations.name)),
   ]);
-  const coverage = await breachCoverage((await db.select({ id: organizations.id }).from(organizations)).map((o) => o.id));
   const orgName = new Map(orgs.map((o) => [o.id, o.name]));
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -103,26 +93,6 @@ export default async function IntegrationsPage() {
           {state?.lastSentAt ? <>Last sent <LocalTime iso={state.lastSentAt} />.</> : "Nothing sent yet."}
           {state?.lastError ? <> <span className="text-danger">Last problem (<LocalTime iso={state.lastErrorAt!} />): {state.lastError}</span></> : null}
         </p>
-      </section>
-
-      {/* ---------- Breached passwords ---------- */}
-      <section className="card card-body" id="breaches">
-        <h2>Breached password check</h2>
-        <p className="muted" style={{ margin: "4px 0 14px" }}>
-          Checks stored passwords against Have I Been Pwned&apos;s list of over 900 million passwords from data breaches. Only the first 5 characters of each
-          password&apos;s SHA-1 hash leave this server, never the password; that prefix matches hundreds of others. Results show on Password health. Runs daily and
-          after a password changes. Free, no account needed. The server must be able to reach api.pwnedpasswords.com.
-        </p>
-        <ActionForm action={saveBreachAction}>
-          <Switch name="enabled" checked={breach.enabled} title="Check passwords for breaches" help="Off by default because it contacts an outside service." />
-          <div className="form-foot"><Submit>Save</Submit></div>
-        </ActionForm>
-        {breach.enabled ? (
-          <div className="row" style={{ marginTop: 12 }}>
-            <ActionForm action={checkAllBreachesAction}><Submit className="btn btn-sm">Check all passwords now</Submit></ActionForm>
-            <span className="muted small">{coverage.checked} of {coverage.total} passwords checked{coverage.lastChecked ? <>, last <LocalTime iso={coverage.lastChecked.toISOString()} /></> : null}.</span>
-          </div>
-        ) : null}
       </section>
 
       {/* ---------- Entra ID ---------- */}

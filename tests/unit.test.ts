@@ -186,3 +186,10 @@ test("Keeper import refuses files that are not exports", () => {
   assert.throws(() => parseKeeper("k.json", "{nope"), /not valid JSON/);
   assert.throws(() => parseKeeper("k.json", '{"something":1}'), /No records found/);
 });
+
+test("minimum length for weak passwords follows the setting", async () => {
+  const { checkPassword } = await import("../src/lib/password-health");
+  assert.equal(checkPassword("Xq7#mP2!kL").weak, false);
+  assert.equal(checkPassword("Xq7#mP2!kL", 14).weak, true);
+  assert.match(checkPassword("Xq7#mP2!kL", 14).reason!, /Only 10 characters/);
+});

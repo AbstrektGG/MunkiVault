@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/access";
-import { ssoConfig, writeSetting, encryptForSettings } from "@/lib/settings";
+import { ssoConfig, writeSetting, encryptForSettings, retentionSettings, HEALTH_DEFAULTS, MIN_LENGTH_RANGE } from "@/lib/settings";
 import { redirectUri, testSso } from "@/lib/oidc";
 import type { FormState } from "./actions";
 import { checkLicence, saveLicenceKey } from "@/lib/licence";
@@ -121,7 +121,10 @@ export async function checkUpdatesNowAction(_prev: FormState): Promise<FormState
 export async function saveRetentionAction(_prev: FormState, form: FormData): Promise<FormState> {
   const admin = await requireAdmin();
   if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
-  const field = (name: string, label: string, max: number): number | null => {
+  // Recycle bin and Version history are separate forms: only the fields a form carries change.
+  const current = await retentionSettings();
+  const field = (name: keyof typeof current, label: string, max: number): number | null => {
+    if (!form.has(name) && !form.has(`${name}Off`)) return current[name];
     if (form.get(`${name}Off`) === "on") return null;
     const n = Number(form.get(name));
     if (!Number.isInteger(n) || n < 1 || n > max) throw new Error(`${label} must be a whole number from 1 to ${max.toLocaleString("en")}, or turned off.`);
@@ -140,7 +143,23 @@ export async function saveRetentionAction(_prev: FormState, form: FormData): Pro
   const r = await applyRetention();
   const words = (v: number | null, unit: string) => (v === null ? "no limit" : `${v.toLocaleString("en")} ${unit}`);
   await audit(admin, "settings.retention_changed", { detail: `Recycle bin: ${words(s.binDays, "days")}, ${words(s.binMaxItems, "items")}. History: ${words(s.historyDays, "days")}, ${words(s.historyMaxVersions, "versions")}` });
-  revalidatePath("/admin/retention");
+  revalidatePath("/admin/recycle-bin"); revalidatePath("/admin/history"); revalidatePath("/trash");
   const done = [r.purged ? `${r.purged} item${r.purged === 1 ? "" : "s"} removed from the recycle bin` : "", r.versions ? `${r.versions} old version${r.versions === 1 ? "" : "s"} removed` : ""].filter(Boolean).join(", ");
   return { ok: `Saved.${done ? ` Applied now: ${done}.` : " Nothing needed removing yet."}` };
+}
+
+export async function saveHealthAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
+  const off = form.get("oldAfterDaysOff") === "on";
+  const days = Number(form.get("oldAfterDays"));
+  const minLength = Number(form.get("minLength"));
+  if (!off && (!Number.isInteger(days) || days < 1 || days > 3650)) return { error: "Old after must be a whole number of days from 1 to 3,650, or turned off." };
+  const [lo, hi] = MIN_LENGTH_RANGE;
+  if (!Number.isInteger(minLength) || minLength < lo || minLength > hi) return { error: `Minimum length must be from ${lo} to ${hi} characters.` };
+  const s = { oldAfterDays: off ? null : days, minLength };
+  await writeSetting("health", s, admin.id);
+  await audit(admin, "settings.health_changed", { detail: `Old after: ${off ? "off" : `${days} days`}. Minimum length: ${minLength}${minLength === HEALTH_DEFAULTS.minLength ? " (default)" : ""}` });
+  revalidatePath("/admin/password-health"); revalidatePath("/health");
+  return { ok: "Saved. The Password health report uses the new rules straight away." };
 }

@@ -125,7 +125,7 @@ export async function saveBreachAction(_prev: FormState, form: FormData): Promis
   const enabled = form.get("enabled") === "on";
   await writeSetting("breach", { enabled }, admin.id);
   await audit(admin, "settings.breach_changed", { detail: enabled ? "Breached password checks on" : "Breached password checks off" });
-  revalidatePath("/admin/integrations");
+  revalidatePath("/admin/password-health");
   return { ok: enabled ? "On. Passwords are checked daily; use Check now to start straight away." : "Off." };
 }
 
@@ -135,7 +135,7 @@ export async function checkAllBreachesAction(_prev: FormState, _form: FormData):
     const admin = await requireAdmin();
     const r = await checkBreaches(undefined, true);
     await audit(admin, "health.breach_check", { detail: runText(r) });
-    revalidatePath("/admin/integrations"); revalidatePath("/health");
+    revalidatePath("/admin/password-health"); revalidatePath("/health");
     return r.error && !r.checked ? { error: r.error } : { ok: runText(r) };
   } catch (err) { return fail(err); }
 }
