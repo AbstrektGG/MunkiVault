@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, startTransition, useActionState, useRef, useState } from "react";
+import { Fragment, startTransition, useActionState, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowUp, Download, KeyRound, Wand2, X } from "lucide-react";
 import { fetchCertAction, saveEntryAction } from "@/app/actions";
@@ -28,8 +28,8 @@ type Props = {
   type?: string;
 };
 
-function CredentialSource({ initialSource, vaultKey, options, initialLinked }: {
-  initialSource: string; vaultKey: string; options: { id: string; label: string }[]; initialLinked: string[];
+function CredentialSource({ initialSource, vaultKey, options, initialLinked, customFields }: {
+  initialSource: string; vaultKey: string; options: { id: string; label: string }[]; initialLinked: string[]; customFields: ReactNode;
 }) {
   const [source, setSource] = useState(initialSource || "none");
   const [linked, setLinked] = useState(initialLinked.filter((id) => options.some((o) => o.id === id)));
@@ -73,6 +73,12 @@ function CredentialSource({ initialSource, vaultKey, options, initialLinked }: {
           <p className="help">Each person uses the credential with this exact name from their own vault, so every use is logged under their name.</p>
         </div>
       ) : null}
+      {source === "custom" ? (
+        <div style={{ marginTop: 10 }}>
+          {customFields}
+          <p className="help">When you save, you can keep these on this system, or save them as a credential entry of their own and link it here.</p>
+        </div>
+      ) : null}
     </fieldset>
   );
 }
@@ -83,6 +89,14 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
   const formRef = useRef<HTMLFormElement>(null);
   const [generatorFor, setGeneratorFor] = useState<string | null>(null);
   const [fetching, setFetching] = useState<string | null>(null);
+  // "Save these credentials as a separate entry?": asked once per save of a system with a new password typed.
+  const [ask, setAsk] = useState<null | "question" | "name">(null);
+  const [credName, setCredName] = useState("");
+  const decided = useRef<null | "keep" | "split">(null);
+  const splitAndSave = () => {
+    if (!credName.trim()) return;
+    decided.current = "split"; setAsk(null); formRef.current?.requestSubmit();
+  };
 
   const input = (name: string) => formRef.current?.elements.namedItem(name) as HTMLInputElement | null;
 
@@ -121,7 +135,7 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
     const common = { id: f.name, name: f.name, required: f.required && f.kind !== "secret", className: f.mono ? "mono" : undefined, placeholder: f.placeholder };
     switch (f.kind) {
       case "markdown":
-        return <MarkdownEditor name={f.name} defaultValue={String(value)} rows={kind === "documents" ? 22 : 8} />;
+        return <MarkdownEditor name={f.name} defaultValue={String(value)} rows={kind === "documents" ? 22 : 8} orgId={orgId} />;
       case "textarea":
         return <textarea {...common} rows={4} defaultValue={String(value)} />;
       case "code":
@@ -187,13 +201,24 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
     <form ref={formRef} className="card card-body" action={action} onSubmit={(e) => {
       e.preventDefault();
       const data = new FormData(e.currentTarget);
+      const typedSecret = String(data.get("password") ?? "") !== "";
+      if (kind === "assets" && data.get("credentialSource") === "custom" && typedSecret && decided.current === null) {
+        const system = String(data.get("name") ?? "").trim();
+        const user = String(data.get("username") ?? "").trim();
+        setCredName(system && user ? `${system} (${user})` : system || user);
+        setAsk("question");
+        return;
+      }
+      if (decided.current === "split") { data.set("saveAsCredential", "1"); data.set("credentialName", credName.trim()); }
+      decided.current = null;
       startTransition(() => action(data));
     }}>
       <input type="hidden" name="version" value={version} />
       {type ? <input type="hidden" name="type" value={type} /> : null}
       {linkTo ? <input type="hidden" name="linkTo" value={linkTo} /> : null}
       <div className="form-grid">
-        {def.fields.map((f, i) => f.name === "userVaultKey" || (kind === "otp" && ["algorithm", "digits", "period"].includes(f.name)) ? null
+        {def.fields.map((f, i) => f.name === "userVaultKey" || (kind === "assets" && (f.name === "username" || f.name === "password"))
+          || (kind === "otp" && ["algorithm", "digits", "period"].includes(f.name)) ? null
           : kind === "otp" && f.name === "totp" ? (
           <fieldset key={f.name} className="cred-source wide">
             <legend>Authenticator setup</legend>
@@ -219,7 +244,15 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
         ) : f.name === "credentialSource" ? (
           <div key={f.name} className="wide">
             <CredentialSource initialSource={String(values.credentialSource ?? "none")} vaultKey={String(values.userVaultKey ?? "")}
-              options={credentialOptions} initialLinked={linkedIds} />
+              options={credentialOptions} initialLinked={linkedIds}
+              customFields={
+                <div className="form-grid">
+                  {(["username", "password"] as const).map((n) => {
+                    const fd = def.fields.find((x) => x.name === n)!;
+                    return <div key={n}><label htmlFor={n}>{fd.label}</label>{control(fd)}</div>;
+                  })}
+                </div>
+              } />
           </div>
         ) : (
           <Fragment key={f.name}>
@@ -248,6 +281,42 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
         </button>
         <Link href={cancelHref} className="btn btn-ghost">Cancel</Link>
       </div>
+      {ask ? (
+        <div className="modal-backdrop" role="presentation">
+          <div className="modal open" role="dialog" aria-modal="true" aria-labelledby="split-title">
+            <div className="modal-body">
+              {ask === "question" ? (
+                <>
+                  <h2 id="split-title" style={{ marginBottom: 8 }}>Save these credentials as a separate entry?</h2>
+                  <p className="muted" style={{ marginBottom: 16 }}>
+                    A separate credential appears under Credentials, can be linked to other systems too, and has its own history.
+                    Otherwise the username and password are kept on this system only.
+                  </p>
+                  <div className="row" style={{ justifyContent: "flex-end" }}>
+                    <button type="button" className="btn" onClick={() => { decided.current = "keep"; setAsk(null); formRef.current?.requestSubmit(); }}>
+                      No, keep them on this system
+                    </button>
+                    <button type="button" className="btn btn-primary" autoFocus onClick={() => setAsk("name")}>Yes, save as a credential</button>
+                  </div>
+                </>
+              ) : (
+                // Not a <form>: this sits inside the entry form, and forms cannot nest.
+                <div>
+                  <h2 id="split-title" style={{ marginBottom: 8 }}>Name the credential</h2>
+                  <label htmlFor="credentialNameInput">Credential name *</label>
+                  <input id="credentialNameInput" type="text" value={credName} onChange={(e) => setCredName(e.target.value)} maxLength={200} autoFocus
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); splitAndSave(); } }} />
+                  <p className="help">It is saved in the same folder as this system, and linked to it.</p>
+                  <div className="row" style={{ justifyContent: "flex-end", marginTop: 16 }}>
+                    <button type="button" className="btn btn-ghost" onClick={() => setAsk("question")}>Back</button>
+                    <button type="button" className="btn btn-primary" disabled={!credName.trim()} onClick={splitAndSave}>Save credential and system</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </form>
   );
 }

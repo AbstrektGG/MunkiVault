@@ -39,8 +39,8 @@ export default async function LicencePage() {
         <div className="card-head"><h2>Licence</h2><span className={`badge ${tone}`}>{label}</span></div>
         <div className="card-body stack" style={{ gap: 16 }}>
           <p className="muted">
-            MunkiVault is included with MunkiWho. Enter your MunkiWho licence key: the same key your MunkiWho
-            server uses, shown in the Munki customer portal under Licences.
+            MunkiVault is included with MunkiWho Business and Enterprise. Enter your MunkiWho licence key: the same
+            key your MunkiWho server uses, shown in the Munki customer portal under Licences.
           </p>
           {l.state !== "active" ? (
             <div className={`alert ${l.licensed ? "alert-warning" : "alert-error"}`}>

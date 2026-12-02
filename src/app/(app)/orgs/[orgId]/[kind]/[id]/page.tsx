@@ -77,7 +77,9 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
     return <span className={f.mono ? "mono" : undefined}>{v}</span>;
   }
 
-  const body = def.fields.slice(1).filter((f) => !(kind === "documents" && f.name === "content") && f.name !== "credentialSource" && f.name !== "userVaultKey")
+  const body = def.fields.slice(1).filter((f) => !(kind === "documents" && f.name === "content") && f.name !== "credentialSource" && f.name !== "userVaultKey"
+    // A system's own username and password are shown in its Credentials card.
+    && !(kind === "assets" && (f.name === "username" || f.name === "password")))
     .map((f) => ({ f, node: value(f) })).filter((x) => x.node !== null);
 
   return (
@@ -138,6 +140,14 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
                 {info && !("error" in info) && info.credentialName ? "You have a matching credential in your vault." : <>You do not have one yet. <Link href={`/vault/new-credential?name=${encodeURIComponent(String(entry.userVaultKey))}`}>Add it to your vault</Link>.</>}
               </p>
             </div>
+          ) : source === "custom" ? (
+            <table><tbody>
+              <tr>
+                <td className="primary"><span className="with-icon"><EntryIcon icon="credential" />Stored on this system</span></td>
+                <td className="mono">{entry.username ? <span className="row">{String(entry.username)}<CopyButton value={String(entry.username)} /></span> : null}</td>
+                <td>{entry.password ? <SecretReveal orgId={orgId} id={id} kind="assets" field="password" canReveal={canReveal} /> : <span className="muted">No password</span>}</td>
+              </tr>
+            </tbody></table>
           ) : source === "linked" && creds.length ? (
             <table><tbody>
               {creds.map((c, i) => (

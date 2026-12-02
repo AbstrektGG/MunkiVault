@@ -49,13 +49,13 @@ single sign-on.
 
 ## Licensing
 
-MunkiVault is included with a MunkiWho licence and runs on your own server only. Under Settings,
+MunkiVault is included with MunkiWho Business and Enterprise and runs on your own server only. Under Settings,
 Licence and updates, enter your MunkiWho licence key: the same key your MunkiWho server uses. It is
 stored encrypted, or can be set with `MUNKIVAULT_LICENSE_KEY` instead.
 
 Every 12 hours MunkiVault sends the key and its version number to the Munki licence server
 (`https://api.munkisee.com`) and nothing else. It is licensed while that key's MunkiWho licence is
-active and its plan includes MunkiVault (every MunkiWho plan does).
+active and its plan includes MunkiVault (Business and Enterprise do; Starter, Team and the trial do not).
 
 | State | What it means |
 | --- | --- |

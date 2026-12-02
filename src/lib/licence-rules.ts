@@ -1,6 +1,6 @@
 // Licensing and update rules, with no database or network behind them so they can be tested.
 //
-// MunkiVault is included with a MunkiWho licence. An install checks in with the customer's MunkiWho
+// MunkiVault is included with MunkiWho Business and Enterprise. An install checks in with the customer's MunkiWho
 // licence key at the same licence server MunkiSee and MunkiWho use (POST /v1/license/validate) and is
 // licensed when that key's tenant holds an entitled MunkiWho licence carrying the 'munkivault' feature.
 //
@@ -101,9 +101,9 @@ export function reasonText(reason: string | null): string {
     case null: return "";
     case "no_key": return "No licence key has been entered.";
     case "not_found": return "The licence server does not recognise this key.";
-    case "no_munkiwho": return "This key's account has no MunkiWho licence. MunkiVault is included with MunkiWho.";
+    case "no_munkiwho": return "This key's account has no MunkiWho licence. MunkiVault is included with MunkiWho Business and Enterprise.";
     case "munkiwho_inactive": return "The MunkiWho licence on this account is not active.";
-    case "not_included": return "The MunkiWho plan on this account does not include MunkiVault.";
+    case "not_included": return "The MunkiWho plan on this account does not include MunkiVault. It comes with MunkiWho Business and Enterprise.";
     case "locked": return "The MunkiWho licence on this account is locked, usually for an unpaid invoice.";
     case "unreachable": return "The licence server could not be reached.";
     case "not_activated": return "This install has never completed a check-in with the licence server.";
