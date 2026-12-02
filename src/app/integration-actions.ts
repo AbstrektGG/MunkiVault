@@ -13,6 +13,7 @@ import { broadcast, sendDigest, type Channel } from "@/lib/notify";
 import { decryptSetting, encryptForSettings, entraConnections, notifySettings, readSetting, writeSetting } from "@/lib/settings";
 import type { FormState } from "./actions";
 import { blockInDemo, DEMO_REFUSAL, isDemo } from "@/lib/demo";
+import { SMTP_AUTH_METHODS, parseServiceAccount } from "@/lib/smtp-auth";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const fail = (err: unknown): FormState => ({ error: err instanceof Error ? err.message : "Something went wrong." });
@@ -43,14 +44,37 @@ export async function saveAlertsAction(_prev: FormState, form: FormData): Promis
     if (host && !["starttls", "tls", "none"].includes(security)) return { error: "Choose how to secure the SMTP connection." };
     const from = str(form, "smtpFrom");
     if (host && !/@/.test(from)) return { error: "Enter the From address, for example MunkiVault <munkivault@contoso.com>." };
+    const auth = str(form, "smtpAuth") || "password";
+    if (!SMTP_AUTH_METHODS.some(([m]) => m === auth)) return { error: "Choose how to sign in to the mail server." };
     const typedPw = String(form.get("smtpPassword") ?? "");
-    const password = form.get("clear_smtpPassword") === "on" ? "" : typedPw ? encryptForSettings(typedPw) : (prevSmtp.password as string | undefined) ?? "";
+    const password = auth !== "password" || form.get("clear_smtpPassword") === "on" ? "" : typedPw ? encryptForSettings(typedPw) : (prevSmtp.password as string | undefined) ?? "";
+    // OAuth 2.0 (lib/smtp-auth.ts). Secrets are stored encrypted; an empty box keeps the saved one.
+    const prevOAuth = (prevSmtp.oauth ?? {}) as Record<string, string | undefined>;
+    const secret = (name: string, key: string) => { const typed = String(form.get(name) ?? "").trim(); return typed ? encryptForSettings(typed) : prevOAuth[key] ?? ""; };
+    const user = str(form, "smtpUser");
+    let oauth: Record<string, string> | undefined;
+    if (host && auth !== "password") {
+      if (!/^[^@\s]+@[^@\s]+$/.test(user)) return { error: "Enter the mailbox to send as, for example alerts@contoso.com." };
+      if (auth === "microsoft") {
+        oauth = { tenantId: str(form, "smtpTenantId"), clientId: str(form, "smtpClientId"), clientSecret: secret("smtpClientSecret", "clientSecret") };
+        if (!oauth.tenantId || !oauth.clientId || !oauth.clientSecret) return { error: "Enter the tenant ID, client ID and client secret for Microsoft 365." };
+      } else if (auth === "google") {
+        const typed = String(form.get("smtpServiceAccount") ?? "").trim();
+        if (typed) { try { parseServiceAccount(typed); } catch (e) { return { error: e instanceof Error ? e.message : "Check the service account key." }; } }
+        oauth = { serviceAccount: typed ? encryptForSettings(typed) : prevOAuth.serviceAccount ?? "" };
+        if (!oauth.serviceAccount) return { error: "Paste the service account's JSON key." };
+      } else {
+        oauth = { clientId: str(form, "smtpClientId"), clientSecret: secret("smtpClientSecret", "clientSecret"), refreshToken: secret("smtpRefreshToken", "refreshToken"), tokenUrl: str(form, "smtpTokenUrl") };
+        if (!oauth.clientId || !oauth.clientSecret || !oauth.refreshToken) return { error: "Enter the client ID, client secret and refresh token." };
+        if (!/^https:\/\//.test(oauth.tokenUrl)) return { error: "The token URL must start with https://." };
+      }
+    }
     const hour = Number(str(form, "digestHour")), days = Number(str(form, "digestDays"));
     if (!Number.isInteger(hour) || hour < 0 || hour > 23) return { error: "Choose the hour to send the daily summary." };
     if (!Number.isInteger(days) || days < 1 || days > 365) return { error: "The summary looks ahead between 1 and 365 days." };
     const value = {
       teamsUrl: webhook(form, "teamsUrl", prev.teamsUrl), slackUrl: webhook(form, "slackUrl", prev.slackUrl),
-      smtp: host ? { host, port, security, user: str(form, "smtpUser"), password, from } : null,
+      smtp: host ? { host, port, security, auth, user, password, from, ...(oauth ? { oauth } : {}) } : null,
       recipients, digest: form.get("digest") === "on", digestHour: hour, digestDays: days,
       changes: form.get("changes") === "on", checklists: form.get("checklists") === "on",
     };

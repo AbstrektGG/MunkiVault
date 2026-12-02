@@ -83,7 +83,8 @@ export async function breachSettings(): Promise<BreachSettings> {
   return { enabled: Boolean(s?.enabled) };
 }
 
-export type SmtpConfig = { host: string; port: number; security: "starttls" | "tls" | "none"; user: string; password: string; from: string };
+import type { SmtpConfig, SmtpOAuth } from "./smtp-auth";
+export type { SmtpConfig } from "./smtp-auth";
 export type NotifySettings = {
   teamsUrl: string; slackUrl: string; smtp: SmtpConfig | null; recipients: string[];
   digest: boolean; digestHour: number; digestDays: number; changes: boolean; checklists: boolean;
@@ -91,9 +92,12 @@ export type NotifySettings = {
 export async function notifySettings(): Promise<NotifySettings> {
   const s = (await read("notifications")) ?? {};
   const smtp = s.smtp as (Omit<SmtpConfig, "password"> & { password?: string }) | null | undefined;
+  // OAuth secrets are stored encrypted, like the password.
+  const o = (smtp?.oauth ?? {}) as SmtpOAuth;
+  const oauth: SmtpOAuth = { ...o, clientSecret: dec(o.clientSecret), serviceAccount: dec(o.serviceAccount), refreshToken: dec(o.refreshToken) };
   return {
     teamsUrl: dec(s.teamsUrl), slackUrl: dec(s.slackUrl),
-    smtp: smtp?.host ? { ...smtp, password: dec(smtp.password) } : null,
+    smtp: smtp?.host ? { ...smtp, auth: smtp.auth ?? "password", password: dec(smtp.password), oauth } : null,
     recipients: Array.isArray(s.recipients) ? (s.recipients as string[]) : [],
     digest: s.digest !== false, digestHour: typeof s.digestHour === "number" ? s.digestHour : 8, digestDays: typeof s.digestDays === "number" ? s.digestDays : 30,
     changes: s.changes !== false, checklists: s.checklists !== false,

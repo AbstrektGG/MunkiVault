@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, isNull } from "drizzle-orm";
 import nodemailer from "nodemailer";
+import { smtpAuth } from "./smtp-auth";
 import { db } from "@/db";
 import { changes, checklistRuns, organizations, users } from "@/db/schema";
 import { upcomingExpirations } from "./expirations";
@@ -63,7 +64,8 @@ ${n.more ? `<p style="color:#657268">and ${n.more} more</p>` : ""}${n.link ? `<p
 export async function sendEmail(smtp: SmtpConfig, to: string[], n: Note) {
   const transport = nodemailer.createTransport({
     host: smtp.host, port: smtp.port, secure: smtp.security === "tls", requireTLS: smtp.security === "starttls", ignoreTLS: smtp.security === "none",
-    auth: smtp.user ? { user: smtp.user, pass: smtp.password } : undefined, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
+    // A username and password, or OAuth 2.0 (lib/smtp-auth.ts).
+    auth: await smtpAuth(smtp) as never, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 30_000,
   });
   await transport.sendMail({ from: smtp.from, to, subject: `MunkiVault: ${n.title}`, ...emailBody(n) });
 }

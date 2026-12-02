@@ -10,6 +10,7 @@ import {
 } from "@/app/integration-actions";
 import { ActionForm, ConfirmButton, Submit } from "@/components/ui";
 import { EntraForm } from "@/components/admin/EntraForm";
+import { SmtpSignIn } from "@/components/admin/SmtpSignIn";
 import { LocalTime } from "@/components/LocalTime";
 import { Fold } from "@/components/Fold";
 
@@ -71,9 +72,9 @@ export default async function IntegrationsPage() {
                   <option value="starttls">STARTTLS (usually port 587)</option><option value="tls">TLS (usually port 465)</option><option value="none">None (internal relay only)</option>
                 </select></div>
             </div>
-            <div><label htmlFor="smtpUser">Username</label><input id="smtpUser" name="smtpUser" type="text" autoComplete="off" defaultValue={n.smtp?.user} /><div className="help">Leave empty for a relay that does not need sign-in.</div></div>
-            <div><label htmlFor="smtpPassword">Password</label><input id="smtpPassword" name="smtpPassword" type="password" autoComplete="new-password" placeholder={n.smtp?.password ? "Saved. Leave empty to keep it." : ""} />
-              {n.smtp?.password ? <label className="check small" style={{ marginTop: 6 }}><input type="checkbox" name="clear_smtpPassword" />Remove</label> : null}</div>
+            <SmtpSignIn method={n.smtp?.auth ?? "password"} user={n.smtp?.user ?? ""} tenantId={n.smtp?.oauth?.tenantId ?? ""} clientId={n.smtp?.oauth?.clientId ?? ""}
+              tokenUrl={n.smtp?.oauth?.tokenUrl ?? ""} stored={{ password: Boolean(n.smtp?.password), clientSecret: Boolean(n.smtp?.oauth?.clientSecret),
+                serviceAccount: Boolean(n.smtp?.oauth?.serviceAccount), refreshToken: Boolean(n.smtp?.oauth?.refreshToken) }} />
             <div><label htmlFor="smtpFrom">From</label><input id="smtpFrom" name="smtpFrom" type="text" defaultValue={n.smtp?.from} placeholder="MunkiVault <munkivault@contoso.com>" /></div>
             <div><label htmlFor="recipients">Send summaries and approvals to</label><input id="recipients" name="recipients" type="text" defaultValue={n.recipients.join(", ")} placeholder="itteam@contoso.com" /><div className="help">Checklist assignments go to the person assigned.</div></div>
           </div>
