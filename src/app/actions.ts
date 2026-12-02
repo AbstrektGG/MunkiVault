@@ -167,6 +167,7 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
       }
       const values = await parseForm(kind, orgId, form, existing);
       const folderId = await resolveFolder(orgId, form.get("folderId"));
+      const split = kind === "assets" ? await splitOffCredential(user, orgId, form, values, folderId) : null;
       if (await updateEntry(kind, existing, values, user.id)) {
         await audit(user, `${kind}.updated`, { orgId, entityType: kind, entityId: id, detail: String(values.name) });
       }
@@ -175,15 +176,16 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
         await moveEntry(kind, id, folderId);
         await audit(user, `${kind}.moved`, { orgId, entityType: kind, entityId: id, detail: String(values.name) });
       }
-      if (kind === "assets") await saveLinks(user, orgId, id, String(values.name), values.credentialSource === "linked" ? form.getAll("credentialIds").map(String) : []);
+      if (kind === "assets") await saveLinks(user, orgId, id, String(values.name), split ?? (values.credentialSource === "linked" ? form.getAll("credentialIds").map(String) : []));
       target = id;
     } else {
       const type = kind === "items" ? str(form, "type") : undefined;
       const values = await parseForm(kind, orgId, form, null, type);
       const folderId = await resolveFolder(orgId, form.get("folderId"));
+      const split = kind === "assets" ? await splitOffCredential(user, orgId, form, values, folderId) : null;
       target = await createEntry(kind, orgId, values, user.id, folderId, type);
       if (kind === "assets" && values.credentialSource === "linked") {
-        await saveLinks(user, orgId, target, String(values.name), form.getAll("credentialIds").map(String));
+        await saveLinks(user, orgId, target, String(values.name), split ?? form.getAll("credentialIds").map(String));
       }
       // "New credential" started from a device links the new credential to that device.
       const linkTo = str(form, "linkTo");
@@ -205,6 +207,28 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
     return { error: message(err) };
   }
   redirect(dest ?? `/orgs/${orgId}/${kind}/${target}`);
+}
+
+// A username and password typed on a system, which its editor chose to keep as a credential entry of
+// their own ("Save these credentials as a separate entry?" in the form). Creates that credential in the
+// same folder, and turns the system's values into a link to it. Returns the ids to link, or null when
+// the credentials stay on the system.
+async function splitOffCredential(user: { id: string; email: string }, orgId: string, form: FormData, values: Record<string, unknown>, folderId: string | null): Promise<string[] | null> {
+  if (values.credentialSource !== "custom" || form.get("saveAsCredential") !== "1") return null;
+  const name = str(form, "credentialName");
+  if (!name || name.length > 200) throw new Error("Enter a name for the new credential (up to 200 characters).");
+  const cred = new FormData();
+  cred.set("name", name);
+  cred.set("username", str(form, "username"));
+  cred.set("password", String(form.get("password") ?? ""));
+  if (!cred.get("password") && !cred.get("username")) throw new Error("Enter the username and password to save as a credential.");
+  const credValues = await parseForm("credentials", orgId, cred, null);
+  const credId = await createEntry("credentials", orgId, credValues, user.id, folderId);
+  await audit(user, "credentials.created", { orgId, entityType: "credentials", entityId: credId, detail: `${name} (from ${String(values.name)})` });
+  values.credentialSource = "linked";
+  values.username = null;
+  values.password = null;
+  return [credId];
 }
 
 async function saveLinks(user: { id: string; email: string }, orgId: string, assetId: string, name: string, ids: string[]) {

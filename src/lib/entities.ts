@@ -44,6 +44,7 @@ export const CREDENTIAL_SOURCES = [
   ["none", "None"],
   ["linked", "Linked credentials"],
   ["user", "Each user's personal vault"],
+  ["custom", "Enter a username and password"],
 ] as const;
 
 export const DEFAULT_PORTS: Record<string, number> = { rdp: 3389, ssh: 22, https: 443, http: 80, vnc: 5900 };
@@ -75,6 +76,9 @@ export const ENTITIES: Record<Kind, EntityDef> = {
       { name: "port", label: "Port", kind: "number", help: "Leave empty for the protocol default." },
       { name: "credentialSource", label: "Credentials", kind: "select", options: CREDENTIAL_SOURCES, required: true, wide: true },
       { name: "userVaultKey", label: "Credential name in each user's personal vault", kind: "text" },
+      // Credentials entered on the system itself (credentialSource "custom"), shown in the Credentials box.
+      { name: "username", label: "Username", kind: "text", mono: true },
+      { name: "password", label: "Password", kind: "secret" },
       { name: "notes", label: "Notes", kind: "markdown", wide: true },
     ],
   },

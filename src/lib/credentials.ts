@@ -76,6 +76,14 @@ export async function resolveCredential(user: Pick<User, "id" | "name">, kind: K
     const found = await findInPersonalVault(user, key);
     return found ? { credential: found, source: "user" } : { credential: null, source: "user", problem: `Your personal vault has no credential named "${key}".` };
   }
+  if (mode === "custom") {
+    // Kept on the system itself: the system stands in as its own credential.
+    if (!entry.username && !entry.password) return { credential: null, source: "direct", problem: "No username or password is stored on this system." };
+    return {
+      credential: { ...(entry as unknown as Credential), name: "Stored on this system", username: (entry.username as string | null) ?? null, password: (entry.password as string | null) ?? null, totp: null },
+      source: "direct",
+    };
+  }
   return { credential: null, source: "none", problem: "No credential is set for this device." };
 }
 

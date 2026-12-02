@@ -114,8 +114,12 @@ export const assets = pgTable("assets", {
   location: text("location"),
   protocol: text("protocol").notNull().default("none"),
   // none | linked (credentials linked from this vault) | user (each user's personal vault, matched by name)
+  // | custom (a username and password kept on the system itself)
   credentialSource: text("credential_source").notNull().default("none"),
   userVaultKey: text("user_vault_key"),
+  // Only for credentialSource "custom". The password is encrypted like every other secret.
+  username: text("username"),
+  password: text("password"),
   port: integer("port"),
   warrantyExpires: date("warranty_expires"),
   notes: text("notes"),

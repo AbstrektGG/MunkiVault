@@ -119,6 +119,9 @@ export async function parseForm(kind: Kind, orgId: string, input: FormData, exis
   if (kind === "assets") {
     if (out.credentialSource === "user" && !out.userVaultKey) throw new Error("Enter the credential name each user keeps in their personal vault.");
     if (out.credentialSource !== "user") out.userVaultKey = null;
+    // A username and password belong on the system only while it is set to keep its own.
+    if (out.credentialSource !== "custom") { out.username = null; out.password = null; }
+    else if (!out.username && !out.password) throw new Error("Enter the username and password for this system, or choose another option under Credentials.");
   }
   return out;
 }
