@@ -303,6 +303,16 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
     const favourite = await isFavourite(user.id, kind, id);
     if (kind === "items") {
       const fields = defFor(kind, entry.type).fields;
+      // A Web login with linked credentials: its default one stands in for its own username and password.
+      const r = await resolveCredential(user, kind, entry);
+      if (r.credential) {
+        return { favourite,
+          source: "linked", credentialName: r.credential.name, canReveal,
+          username: r.credential.username ?? undefined, hasPassword: Boolean(r.credential.password), hasTotp: Boolean(r.credential.totp),
+          secrets: fields.filter((f) => f.kind === "secret" && f.name !== "password" && entry[f.name]).map((f) => ({ name: f.name, label: f.label, multiline: f.multiline })),
+          copies: fields.filter((f) => f.copy && f.name !== "username" && entry[f.name]).map((f) => ({ label: f.label, value: String(entry[f.name]) })),
+        };
+      }
       return { favourite,
         source: "direct", hasPassword: false, hasTotp: false, canReveal,
         username: (entry.username as string | null) ?? undefined,
@@ -341,7 +351,9 @@ export async function revealForEntryAction(orgId: string, kindRaw: string, id: s
     const { user, perms } = await requireOrg(orgId);
     const entry = await getEntry(kind, orgId, id);
     if (!entry) return { error: "This item no longer exists." };
-    if (kind === "items") {
+    // A Web login's password and code come from its default linked credential, when it has one.
+    const viaLink = kind === "items" && (field === "password" || field === "totp") && (await resolveCredential(user, kind, entry)).credential;
+    if (kind === "items" && !viaLink) {
       const f = isItemType(entry.type) ? defFor(kind, entry.type).fields.find((x) => x.name === field && x.kind === "secret") : undefined;
       if (!f) return { error: "That field is not a secret of this entry." };
       if (!has(perms, "reveal")) return { error: "You do not have permission to use secrets in this organization." };
@@ -359,7 +371,7 @@ export async function revealForEntryAction(orgId: string, kindRaw: string, id: s
     const stored = field === "password" ? r.credential.password : r.credential.totp;
     if (!stored) return { error: field === "password" ? "No password is stored." : "No one-time code is set up." };
     const plain = decryptSecret(stored);
-    const device = kind === "assets" ? `${entry.name}: ` : "";
+    const device = kind === "assets" || kind === "items" ? `${entry.name}: ` : "";
     const via = r.source === "user" ? " (from their personal vault)" : "";
     const detail = `${device}${r.credential.name}${via}`;
     // Logged against the organization being worked on, so its activity shows who used which credential on which device.

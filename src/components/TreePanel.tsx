@@ -261,8 +261,17 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
         ) : null}
         {n.kind === "items" && info ? (
           <>
-            {info.username || info.secrets?.length || info.copies?.length ? <hr /> : null}
-            {info.username ? <MenuItem icon={<User size={15} />} label="Copy username" onClick={() => copyPlain(info.username!, "Username")} /> : null}
+            {info.username || info.secrets?.length || info.copies?.length || info.source === "linked" ? <hr /> : null}
+            {info.source === "linked" ? (
+              <>
+                <div className="menu-note">Using {info.credentialName}</div>
+                <MenuItem icon={<User size={15} />} label="Copy username" disabled={!info.username} onClick={() => copyPlain(info.username!, "Username")} />
+                <MenuItem icon={<Copy size={15} />} label="Copy password" disabled={!info.hasPassword || !info.canReveal} title={secretOff} onClick={() => copySecret(target, "password")} />
+                {info.hasTotp ? <MenuItem icon={<KeyRound size={15} />} label="Copy OTP" disabled={!info.canReveal} title={secretOff} onClick={() => copySecret(target, "totp")} /> : null}
+                <MenuItem icon={<Eye size={15} />} label="View password" disabled={!info.hasPassword || !info.canReveal} title={secretOff} onClick={() => viewSecret(target, "password")} />
+                {info.hasTotp ? <MenuItem icon={<Timer size={15} />} label="View OTP" disabled={!info.canReveal} title={secretOff} onClick={() => viewSecret(target, "totp")} /> : null}
+              </>
+            ) : info.username ? <MenuItem icon={<User size={15} />} label="Copy username" onClick={() => copyPlain(info.username!, "Username")} /> : null}
             {info.copies?.map((c) => <MenuItem key={c.label} icon={<Copy size={15} />} label={`Copy ${c.label.toLowerCase()}`} onClick={() => copyPlain(c.value, c.label)} />)}
             {info.secrets?.map((sec) => (
               <MenuItem key={`c-${sec.name}`} icon={<Copy size={15} />} label={`Copy ${sec.label.toLowerCase()}`} disabled={!info.canReveal} title={secretOff} onClick={() => copySecret(target, sec.name, sec.label)} />

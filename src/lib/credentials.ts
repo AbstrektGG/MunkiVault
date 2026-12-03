@@ -6,7 +6,7 @@ import type { User } from "./auth";
 import type { Entry } from "./store";
 
 import { ensurePersonalVault } from "./vault";
-import type { Kind } from "./entities";
+import { canLinkCredentials, type Kind } from "./entities";
 
 export type Credential = typeof credentials.$inferSelect;
 export type Resolution = {
@@ -102,6 +102,12 @@ export async function resolveCredential(user: Pick<User, "id" | "name">, kind: K
   if (kind === "credentials") return { credential: entry as unknown as Credential, source: "direct" };
   // An OTP entry is its own authenticator: its account stands in for a username.
   if (kind === "otp") return { credential: { ...(entry as unknown as Credential), username: (entry.account as string | null) ?? null, password: null }, source: "direct" };
+  // A Web login with linked credentials signs in with its default (first) one; without, with its own fields.
+  if (kind === "items") {
+    if (!canLinkCredentials(kind, entry.type as string | null)) return { credential: null, source: "none" };
+    const [first] = await itemLinkedCredentials(entry.id);
+    return first ? { credential: first, source: "linked" } : { credential: null, source: "none" };
+  }
   if (kind !== "assets") return { credential: null, source: "none" };
   const mode = String(entry.credentialSource ?? "none");
   if (mode === "linked") {
