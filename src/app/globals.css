@@ -373,7 +373,8 @@ span.tree-toggle { cursor: default; }
 .menu-panel a { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: var(--mv-radius-sm); color: var(--mv-text); font-weight: 500; }
 .menu-panel a:hover { background: var(--mv-surface-2); text-decoration: none; }
 
-.main { min-width: 0; }
+/* Always the last column, so it fills the width when the vault tree is not shown (Settings). */
+.main { min-width: 0; grid-column: -2 / -1; }
 .topbar { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 14px 30px; border-bottom: 1px solid var(--mv-border); background: var(--mv-bg); position: sticky; top: 0; z-index: 5; }
 .search { position: relative; flex: 1; max-width: 460px; }
 .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--mv-text-muted); pointer-events: none; }

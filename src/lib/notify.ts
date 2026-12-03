@@ -9,7 +9,7 @@ import { changeRef } from "./procedures";
 import { notifySettings, readSetting, writeSetting, type NotifySettings, type SmtpConfig } from "./settings";
 
 // Alerts to a Microsoft Teams channel, a Slack channel and email. Every send is best effort: a failing
-// channel never breaks the action that triggered it, and the last error is shown under Settings, Integrations.
+// channel never breaks the action that triggered it, and the last error is shown under Settings, Alerts.
 
 export type Note = { title: string; text?: string; items?: { label: string; detail?: string; href?: string }[]; more?: number; link?: { label: string; href: string } };
 export type Channel = "teams" | "slack" | "email";

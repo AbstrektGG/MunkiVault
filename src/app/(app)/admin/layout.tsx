@@ -10,7 +10,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   await requireAdmin();
   const tabs: [string, string, boolean?][] = [
     ["/admin", "Overview", true], ["/admin/users", "Users"], ["/admin/groups", "Groups"], ["/admin/roles", "Roles"],
-    ["/admin/sso", "Single sign-on"], ["/admin/security", "Security"], ["/admin/integrations", "Integrations"], ["/admin/audit", "Audit log"],
+    ["/admin/sso", "Single sign-on"], ["/admin/security", "Security"], ["/admin/alerts", "Alerts"], ["/admin/integrations", "Integrations"], ["/admin/audit", "Audit log"],
     ["/admin/password-health", "Password health"], ["/admin/recycle-bin", "Recycle bin"], ["/admin/history", "Version history"], ["/admin/licence", "Licence and updates"], ["/admin/system", "System"],
   ];
   return (

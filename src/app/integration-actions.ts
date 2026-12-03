@@ -81,7 +81,7 @@ export async function saveAlertsAction(_prev: FormState, form: FormData): Promis
     await writeSetting("notifications", value, admin.id);
     const on = [value.teamsUrl && "Teams", value.slackUrl && "Slack", value.smtp && "email"].filter(Boolean).join(", ") || "no channels";
     await audit(admin, "settings.alerts_changed", { detail: `Alerts to ${on}` });
-    revalidatePath("/admin/integrations");
+    revalidatePath("/admin/alerts");
     return { ok: "Saved." };
   } catch (err) { return fail(err); }
 }
@@ -94,7 +94,7 @@ export async function testAlertAction(channel: Channel, _prev: FormState, _form:
     if (channel === "teams" && !s.teamsUrl) return { error: "Save a Teams webhook address first." };
     if (channel === "slack" && !s.slackUrl) return { error: "Save a Slack webhook address first." };
     if (channel === "email" && !s.smtp) return { error: "Save the SMTP settings first." };
-    const [r] = await broadcast({ title: "Test alert from MunkiVault", text: `${admin.name} sent this from Settings, Integrations. Alerts will arrive here.`, link: { label: "Open MunkiVault", href: "/" } },
+    const [r] = await broadcast({ title: "Test alert from MunkiVault", text: `${admin.name} sent this from Settings, Alerts. Alerts will arrive here.`, link: { label: "Open MunkiVault", href: "/" } },
       { only: [channel], emailTo: channel === "email" ? (s.recipients.length ? s.recipients : [admin.email]) : undefined, settings: s });
     if (!r) return { error: "Nothing to send to." };
     return r.error ? { error: `Sending failed: ${r.error}` } : { ok: channel === "email" ? `Sent to ${(s.recipients.length ? s.recipients : [admin.email]).join(", ")}.` : "Sent. Check the channel." };

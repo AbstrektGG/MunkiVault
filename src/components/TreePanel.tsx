@@ -369,6 +369,9 @@ export function TreePanel({ vaults, personalId }: { vaults: Vault[]; personalId:
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   };
 
+  // Settings has no use for the vault tree, and its tables want the width.
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return null;
+
   return (
     <aside className="tree-pane" style={{ width }} aria-label="Vault tree">
       <div className="tree-pane-head">

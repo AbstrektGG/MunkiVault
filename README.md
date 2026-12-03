@@ -192,7 +192,7 @@ Notes:
 
 ### Integrations
 
-Set up under Settings, Integrations (the breach check is under Settings, Password health). Scheduled work (the daily summary, breach checks and Entra
+Set up under Settings: Alerts (Teams, Slack, email and the daily summary), Integrations (Entra ID) and Password health (the breach check). Scheduled work (the daily summary, breach checks and Entra
 sync) runs inside the app every few minutes; set `MUNKIVAULT_JOBS=off` to stop it, for example on a
 second copy of the app pointing at the same database. The daily summary goes out at the hour you
 choose in the server's timezone (`TZ`).
