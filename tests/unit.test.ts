@@ -193,3 +193,16 @@ test("minimum length for weak passwords follows the setting", async () => {
   assert.equal(checkPassword("Xq7#mP2!kL", 14).weak, true);
   assert.match(checkPassword("Xq7#mP2!kL", 14).reason!, /Only 10 characters/);
 });
+
+test("demo banner wording: 5 minute steps, then a timer for the last 10 minutes", async () => {
+  const { demoTimeLeft } = await import("../src/components/DemoBanner");
+  const m = 60_000;
+  assert.deepEqual(demoTimeLeft(60 * m), { text: "about 60 minutes", urgent: false, over: false });
+  assert.equal(demoTimeLeft(56 * m).text, "about 60 minutes");
+  assert.equal(demoTimeLeft(54 * m + 1).text, "about 55 minutes");
+  assert.equal(demoTimeLeft(10 * m + 1).text, "about 15 minutes");
+  assert.deepEqual(demoTimeLeft(10 * m), { text: "10:00", urgent: true, over: false });
+  assert.equal(demoTimeLeft(9 * m + 5_500).text, "9:06");
+  assert.equal(demoTimeLeft(400).text, "0:01");
+  assert.equal(demoTimeLeft(0).over, true);
+});
