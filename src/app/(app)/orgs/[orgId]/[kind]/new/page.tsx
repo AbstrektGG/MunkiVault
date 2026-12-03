@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/BackLink";
 import { requireOrg } from "@/lib/access";
-import { ASSET_TYPES, PROTOCOLS, defFor, isItemType, isKind, lowerLabel } from "@/lib/entities";
+import { ASSET_TYPES, PROTOCOLS, defFor, isItemType, isKind, lowerLabel, canLinkCredentials } from "@/lib/entities";
 import { listEntries } from "@/lib/store";
 import { folderOptions, listFolders } from "@/lib/folders";
 import { EntryForm } from "@/components/EntryForm";
@@ -21,8 +21,11 @@ export default async function NewEntry({ params, searchParams }: { params: Promi
   }
   const assetRows = await listEntries("assets", orgId);
   const assets = kind === "assets" ? [] : assetRows.map((a) => ({ id: a.id, name: a.name }));
-  const linkDevice = kind === "credentials" ? assetRows.find((a) => a.id === linkTo) : undefined;
-  const credentialOptions = kind === "assets" ? (await listEntries("credentials", orgId)).map((c) => ({ id: c.id, label: c.username ? `${c.name} (${c.username})` : c.name })) : [];
+  // "New credential" from a system or a Web login: link it there once it is saved.
+  const linkDevice = kind === "credentials" && linkTo
+    ? assetRows.find((a) => a.id === linkTo) ?? (await listEntries("items", orgId)).find((i) => i.id === linkTo && canLinkCredentials("items", i.type as string | null))
+    : undefined;
+  const credentialOptions = canLinkCredentials(kind, type) ? (await listEntries("credentials", orgId)).map((c) => ({ id: c.id, label: c.username ? `${c.name} (${c.username})` : c.name })) : [];
   const allFolders = await listFolders(orgId);
   const folderId = allFolders.some((f) => f.id === folder) ? folder! : null;
   return (

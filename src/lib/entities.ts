@@ -166,7 +166,11 @@ export const lowerLabel = (label: string) => (label === label.toUpperCase() ? la
 // ---------- Additional entry types ----------
 // Stored in one table ("items"); each type defines its own fields. Secret fields are encrypted.
 
-export type ItemType = { type: string; label: string; category: string; description: string; fields: FieldDef[]; columns: string[] };
+export type ItemType = {
+  type: string; label: string; category: string; description: string; fields: FieldDef[]; columns: string[];
+  /** Credential entries can be linked to it, as to a system (lib/credentials.ts). */
+  linkCredentials?: boolean;
+};
 
 const notes: FieldDef = { name: "notes", label: "Notes", kind: "markdown", wide: true };
 const url: FieldDef = { name: "url", label: "URL", kind: "text", mono: true, placeholder: "https://" };
@@ -193,7 +197,7 @@ const ITEM_LIST: ItemType[] = [
     title(), { name: "tenantId", label: "Tenant ID", kind: "text", mono: true, copy: true }, { name: "clientId", label: "Application (client) ID", kind: "text", mono: true, copy: true },
     { name: "clientSecret", label: "Client secret", kind: "secret" }, { name: "subscriptionId", label: "Subscription ID", kind: "text", mono: true, copy: true },
     { ...expires, label: "Secret expires" }, notes] },
-  { type: "web_login", label: "Web login", category: "Credential management", description: "Website sign-in with URL", columns: ["username", "url"], fields: [
+  { type: "web_login", label: "Web login", category: "Credential management", description: "Website sign-in with URL", columns: ["username", "url"], linkCredentials: true, fields: [
     title(), url, username, password, notes] },
   // Keys and certificates
   { type: "ssh_key", label: "SSH key", category: "Keys and certificates", description: "Private key, passphrase and public key", columns: ["username", "fingerprint"], fields: [
@@ -285,3 +289,7 @@ export const CATALOG: CatalogEntry[] = [
 ];
 
 export const DEFAULT_FAVOURITES = ["system", "credential", "otp"];
+
+/** Whether credentials can be linked to an entry of this kind and type: systems, and Web logins. */
+export const canLinkCredentials = (kind: Kind, type?: string | null) =>
+  kind === "assets" || (kind === "items" && Boolean(type && ITEM_TYPES[type]?.linkCredentials));

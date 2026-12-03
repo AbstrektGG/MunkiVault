@@ -12,12 +12,12 @@ import {
 import { audit, has, isUuid, requireOrg } from "@/lib/access";
 import { isLicensed, READ_ONLY_MESSAGE } from "@/lib/licence";
 import { decryptSecret, hashPassword, otpCode, verifyPassword, type OtpAlgorithm } from "@/lib/crypto";
-import { ENTITIES, isKind, type Kind } from "@/lib/entities";
+import { ENTITIES, isKind, type Kind, canLinkCredentials } from "@/lib/entities";
 import { createEntry, deleteEntry, getEntry, parseForm, restoreRevision, updateEntry } from "@/lib/store";
 import { fetchCertificate, type FetchedCert } from "@/lib/certs";
 import { deleteFolder, descendantIds, getFolder, listFolders, loadTree, moveEntry, resolveFolder, type OrgTree } from "@/lib/folders";
 import { FOLDER_ICONS, DEFAULT_PORTS, defFor, isItemType } from "@/lib/entities";
-import { appendLink, resolveCredential, setLinkedCredentials } from "@/lib/credentials";
+import { appendItemLink, appendLink, resolveCredential, setItemCredentials, setLinkedCredentials } from "@/lib/credentials";
 import { snapshotOf } from "@/lib/store";
 import { forgetOrgFiles, isFavourite } from "@/lib/extras";
 import { adminReset2fa, startChallenge } from "./twofactor-actions";
@@ -178,6 +178,7 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
         await audit(user, `${kind}.moved`, { orgId, entityType: kind, entityId: id, detail: String(values.name) });
       }
       if (kind === "assets") await saveLinks(user, orgId, id, String(values.name), split ?? (values.credentialSource === "linked" ? form.getAll("credentialIds").map(String) : []));
+      if (kind === "items" && canLinkCredentials(kind, existing.type as string | null)) await saveItemLinks(user, orgId, id, String(values.name), form.getAll("credentialIds").map(String));
       target = id;
     } else {
       const type = kind === "items" ? str(form, "type") : undefined;
@@ -188,6 +189,7 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
       if (kind === "assets" && values.credentialSource === "linked") {
         await saveLinks(user, orgId, target, String(values.name), split ?? form.getAll("credentialIds").map(String));
       }
+      if (kind === "items" && canLinkCredentials(kind, type)) await saveItemLinks(user, orgId, target, String(values.name), form.getAll("credentialIds").map(String));
       // "New credential" started from a device links the new credential to that device.
       const linkTo = str(form, "linkTo");
       if (kind === "credentials" && linkTo) {
@@ -199,6 +201,13 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
           }
           await audit(user, "assets.credentials_linked", { orgId, entityType: "assets", entityId: device.id, detail: `${device.name}: ${values.name}` });
           dest = `/orgs/${orgId}/assets/${device.id}`;
+        } else {
+          const login = await getEntry("items", orgId, linkTo);
+          if (login && canLinkCredentials("items", login.type as string | null)) {
+            await appendItemLink(login.id, target);
+            await audit(user, "items.credentials_linked", { orgId, entityType: "items", entityId: login.id, detail: `${login.name}: ${values.name}` });
+            dest = `/orgs/${orgId}/items/${login.id}`;
+          }
         }
       }
       await audit(user, `${kind}.created`, { orgId, entityType: kind, entityId: target, detail: String(values.name) });
@@ -235,6 +244,12 @@ async function splitOffCredential(user: { id: string; email: string }, orgId: st
 async function saveLinks(user: { id: string; email: string }, orgId: string, assetId: string, name: string, ids: string[]) {
   if (await setLinkedCredentials({ id: assetId, orgId }, ids)) {
     await audit(user, "assets.credentials_linked", { orgId, entityType: "assets", entityId: assetId, detail: `${name}: ${ids.length} linked` });
+  }
+}
+
+async function saveItemLinks(user: { id: string; email: string }, orgId: string, itemId: string, name: string, ids: string[]) {
+  if (await setItemCredentials({ id: itemId, orgId }, ids)) {
+    await audit(user, "items.credentials_linked", { orgId, entityType: "items", entityId: itemId, detail: `${name}: ${ids.length} linked` });
   }
 }
 

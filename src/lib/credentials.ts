@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { assetCredentials, assets, credentials } from "@/db/schema";
+import { assetCredentials, assets, credentials, itemCredentials, items } from "@/db/schema";
 import type { User } from "./auth";
 import type { Entry } from "./store";
 
@@ -45,6 +45,44 @@ export async function setLinkedCredentials(asset: { id: string; orgId: string },
     if (unique.length) await tx.insert(assetCredentials).values(unique.map((credentialId, position) => ({ assetId: asset.id, credentialId, position })));
   });
   return true;
+}
+
+// ---------- Web logins (and any other entry type with linkCredentials) ----------
+
+export async function itemLinkedCredentials(itemId: string): Promise<Credential[]> {
+  const rows = await db.select({ c: credentials }).from(itemCredentials)
+    .innerJoin(credentials, eq(credentials.id, itemCredentials.credentialId))
+    .where(eq(itemCredentials.itemId, itemId)).orderBy(asc(itemCredentials.position), asc(credentials.name));
+  return rows.map((r) => r.c);
+}
+
+/** The entries other than systems that link this credential. */
+export async function itemsUsing(credentialId: string) {
+  return db.select({ id: items.id, name: items.name, type: items.type, data: items.data }).from(itemCredentials)
+    .innerJoin(items, eq(items.id, itemCredentials.itemId))
+    .where(eq(itemCredentials.credentialId, credentialId)).orderBy(asc(items.name));
+}
+
+/** Replaces an entry's linked credentials. Every id must be a credential in the same vault. */
+export async function setItemCredentials(item: { id: string; orgId: string }, ids: string[]): Promise<boolean> {
+  const unique = [...new Set(ids)];
+  if (unique.length) {
+    const found = await db.select({ id: credentials.id }).from(credentials)
+      .where(and(eq(credentials.orgId, item.orgId), inArray(credentials.id, unique)));
+    if (found.length !== unique.length) throw new Error("A selected credential does not exist in this organization.");
+  }
+  const before = (await itemLinkedCredentials(item.id)).map((c) => c.id);
+  if (before.length === unique.length && before.every((id, i) => id === unique[i])) return false;
+  await db.transaction(async (tx) => {
+    await tx.delete(itemCredentials).where(eq(itemCredentials.itemId, item.id));
+    if (unique.length) await tx.insert(itemCredentials).values(unique.map((credentialId, position) => ({ itemId: item.id, credentialId, position })));
+  });
+  return true;
+}
+
+export async function appendItemLink(itemId: string, credentialId: string) {
+  const [row] = await db.select({ n: sql<number>`coalesce(max(${itemCredentials.position}) + 1, 0)::int` }).from(itemCredentials).where(eq(itemCredentials.itemId, itemId));
+  await db.insert(itemCredentials).values({ itemId, credentialId, position: row.n }).onConflictDoNothing();
 }
 
 export async function appendLink(assetId: string, credentialId: string) {

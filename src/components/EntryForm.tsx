@@ -4,7 +4,7 @@ import { Fragment, startTransition, useActionState, useRef, useState, type React
 import Link from "next/link";
 import { ArrowUp, Download, KeyRound, Wand2, X } from "lucide-react";
 import { fetchCertAction, saveEntryAction } from "@/app/actions";
-import { CREDENTIAL_SOURCES, defFor, type FieldDef, type Kind, lowerLabel } from "@/lib/entities";
+import { canLinkCredentials, CREDENTIAL_SOURCES, defFor, type FieldDef, type Kind, lowerLabel } from "@/lib/entities";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { OtpScan, type ScannedOtp } from "./OtpScan";
 import { PasswordGenerator } from "./PasswordGenerator";
@@ -19,22 +19,49 @@ type Props = {
   folders: { id: string; label: string }[];
   folderId: string | null;
   cancelHref: string;
-  // Devices only: credentials in this vault that can be linked, and the ones linked now (default first).
+  // Systems and Web logins: credentials in this vault that can be linked, and the ones linked now (default first).
   credentialOptions?: { id: string; label: string }[];
   linkedIds?: string[];
-  // Credentials only: a device to link the new credential to once it is created.
+  // Credentials only: a system or Web login to link the new credential to once it is created.
   linkTo?: string | null;
   // Item entries only: the entry type (API key, SSH key, contact, ...).
   type?: string;
 };
 
+// The credentials linked to a system or a Web login, in order: the first is the default.
+function LinkedCredentials({ options, initialLinked, help }: { options: { id: string; label: string }[]; initialLinked: string[]; help: string }) {
+  const [linked, setLinked] = useState(initialLinked.filter((id) => options.some((o) => o.id === id)));
+  const label = (id: string) => options.find((o) => o.id === id)?.label ?? "Unknown";
+  const move = (i: number) => setLinked((l) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; });
+  return (
+    <div className="stack" style={{ gap: 8, marginTop: 10 }}>
+      {linked.length ? (
+        <ul className="link-list">
+          {linked.map((id, i) => (
+            <li key={id}>
+              <input type="hidden" name="credentialIds" value={id} />
+              <KeyRound size={14} className="ico ico-key" aria-hidden />
+              <span className="grow">{label(id)}</span>
+              {i === 0 ? <span className="badge badge-accent">Default</span>
+                : <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i)} title="Move up"><ArrowUp size={13} />Make earlier</button>}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLinked(linked.filter((x) => x !== id))} aria-label={`Unlink ${label(id)}`}><X size={13} />Unlink</button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="help">No credentials linked yet.</p>}
+      <select aria-label="Link a credential" value="" onChange={(e) => { if (e.target.value) setLinked([...linked, e.target.value]); }}>
+        <option value="">{options.length ? "Link a credential from this vault..." : "This vault has no credentials yet"}</option>
+        {options.filter((o) => !linked.includes(o.id)).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+      </select>
+      <p className="help">{help}</p>
+    </div>
+  );
+}
+
 function CredentialSource({ initialSource, vaultKey, options, initialLinked, customFields }: {
   initialSource: string; vaultKey: string; options: { id: string; label: string }[]; initialLinked: string[]; customFields: ReactNode;
 }) {
   const [source, setSource] = useState(initialSource || "none");
-  const [linked, setLinked] = useState(initialLinked.filter((id) => options.some((o) => o.id === id)));
-  const label = (id: string) => options.find((o) => o.id === id)?.label ?? "Unknown";
-  const move = (i: number) => setLinked((l) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; });
   return (
     <fieldset className="cred-source" id="credentials">
       <legend>Credentials</legend>
@@ -44,27 +71,8 @@ function CredentialSource({ initialSource, vaultKey, options, initialLinked, cus
         ))}
       </div>
       {source === "linked" ? (
-        <div className="stack" style={{ gap: 8, marginTop: 10 }}>
-          {linked.length ? (
-            <ul className="link-list">
-              {linked.map((id, i) => (
-                <li key={id}>
-                  <input type="hidden" name="credentialIds" value={id} />
-                  <KeyRound size={14} className="ico ico-key" aria-hidden />
-                  <span className="grow">{label(id)}</span>
-                  {i === 0 ? <span className="badge badge-accent">Default</span>
-                    : <button type="button" className="btn btn-ghost btn-sm" onClick={() => move(i)} title="Move up"><ArrowUp size={13} />Make earlier</button>}
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLinked(linked.filter((x) => x !== id))} aria-label={`Unlink ${label(id)}`}><X size={13} />Unlink</button>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="help">No credentials linked yet.</p>}
-          <select aria-label="Link a credential" value="" onChange={(e) => { if (e.target.value) setLinked([...linked, e.target.value]); }}>
-            <option value="">{options.length ? "Link a credential from this vault..." : "This vault has no credentials yet"}</option>
-            {options.filter((o) => !linked.includes(o.id)).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
-          <p className="help">The first credential is used for Connect and the copy actions. The same credential can be linked to any number of devices.</p>
-        </div>
+        <LinkedCredentials options={options} initialLinked={initialLinked}
+          help="The first credential is used for Connect and the copy actions. The same credential can be linked to any number of devices." />
       ) : null}
       {source === "user" ? (
         <div style={{ marginTop: 10 }}>
@@ -273,6 +281,16 @@ export function EntryForm({ kind, orgId, id, version, values, stored, assets, fo
             ) : null}
           </Fragment>
         ))}
+        {kind === "items" && canLinkCredentials(kind, type) ? (
+          <fieldset className="cred-source wide" id="credentials">
+            <legend>Linked credentials</legend>
+            <p className="help" style={{ marginTop: 0 }}>
+              Link credential entries that sign in here, instead of or as well as the username and password above. Linked credentials stay one entry, wherever they are used.
+            </p>
+            <LinkedCredentials options={credentialOptions} initialLinked={linkedIds}
+              help="The first is the default. The same credential can be linked to any number of systems and Web logins." />
+          </fieldset>
+        ) : null}
       </div>
       {state ? <div style={{ marginTop: 16 }}><Message state={state} /></div> : null}
       <div className="form-foot">

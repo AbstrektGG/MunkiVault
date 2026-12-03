@@ -120,6 +120,13 @@
       "when": 1796176090771,
       "tag": "0016_recycle_bin",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796258441160,
+      "tag": "0017_item_credentials",
+      "breakpoints": true
     }
   ]
 }

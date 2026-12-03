@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
 import { getTableColumns } from "drizzle-orm";
 import { db } from "@/db";
-import { assetCredentials, certificates, checklistRuns, credentials, folders, revisions, trash, type TrashLinks } from "@/db/schema";
+import { assetCredentials, certificates, checklistRuns, credentials, folders, itemCredentials, revisions, trash, type TrashLinks } from "@/db/schema";
 import type { Kind } from "./entities";
 import { TABLES, snapshotOf, writeRevision, type Entry } from "./store";
 import { forgetEntry } from "./extras";
@@ -29,8 +29,15 @@ export async function moveToTrash(kind: Kind, existing: Entry, userId: string): 
       links.linkedCertificates = (await tx.select({ id: certificates.id }).from(certificates).where(eq(certificates.assetId, existing.id))).map((r) => r.id);
       links.checklistRuns = (await tx.select({ id: checklistRuns.id }).from(checklistRuns).where(eq(checklistRuns.assetId, existing.id))).map((r) => r.id);
     }
+    if (kind === "items") {
+      const ids = (await tx.select({ id: itemCredentials.credentialId }).from(itemCredentials)
+        .where(eq(itemCredentials.itemId, existing.id)).orderBy(asc(itemCredentials.position))).map((r) => r.id);
+      if (ids.length) links.credentialIds = ids;
+    }
     if (kind === "credentials") {
       links.assetIds = (await tx.select({ id: assetCredentials.assetId }).from(assetCredentials).where(eq(assetCredentials.credentialId, existing.id))).map((r) => r.id);
+      const itemIds = (await tx.select({ id: itemCredentials.itemId }).from(itemCredentials).where(eq(itemCredentials.credentialId, existing.id))).map((r) => r.id);
+      if (itemIds.length) links.itemIds = itemIds;
     }
     await writeRevision(tx, kind, existing.orgId, existing.id, existing.version + 1, "delete", snapshotOf(kind, existing), userId);
     const [row] = await tx.insert(trash).values({
@@ -84,6 +91,18 @@ export async function restoreFromTrash(item: TrashRow, userId: string): Promise<
       if (certIds.length) await tx.update(certificates).set({ assetId: item.entityId }).where(and(inArray(certificates.id, certIds), sql`${certificates.assetId} is null`));
       const runIds = await still(checklistRuns, links.checklistRuns);
       if (runIds.length) await tx.update(checklistRuns).set({ assetId: item.entityId }).where(and(inArray(checklistRuns.id, runIds), sql`${checklistRuns.assetId} is null`));
+    }
+    if (kind === "items" && links.credentialIds?.length) {
+      const creds = await still(credentials, links.credentialIds);
+      const order = links.credentialIds.filter((id) => creds.includes(id));
+      if (order.length) await tx.insert(itemCredentials).values(order.map((credentialId, position) => ({ itemId: item.entityId, credentialId, position }))).onConflictDoNothing();
+    }
+    if (kind === "credentials" && links.itemIds?.length) {
+      const live = (await tx.select({ id: TABLES.items.id }).from(TABLES.items).where(inArray(TABLES.items.id, links.itemIds))).map((r: { id: string }) => r.id);
+      for (const itemId of live) {
+        const [{ next }] = await tx.select({ next: sql<number>`coalesce(max(${itemCredentials.position}) + 1, 0)` }).from(itemCredentials).where(eq(itemCredentials.itemId, itemId));
+        await tx.insert(itemCredentials).values({ itemId, credentialId: item.entityId, position: Number(next) }).onConflictDoNothing();
+      }
     }
     if (kind === "credentials" && links.assetIds?.length) {
       const live = (await tx.select({ id: TABLES.assets.id }).from(TABLES.assets).where(inArray(TABLES.assets.id, links.assetIds))).map((r: { id: string }) => r.id);

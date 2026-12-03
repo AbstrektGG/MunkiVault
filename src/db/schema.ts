@@ -165,6 +165,13 @@ export const assetCredentials = pgTable("asset_credentials", {
   position: integer("position").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.assetId, t.credentialId] }), index("asset_credentials_credential_idx").on(t.credentialId)]);
 
+// Credentials linked to an entry of another type that signs in somewhere (Web login), like a system's.
+export const itemCredentials = pgTable("item_credentials", {
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  credentialId: uuid("credential_id").notNull().references(() => credentials.id, { onDelete: "cascade" }),
+  position: integer("position").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.itemId, t.credentialId] }), index("item_credentials_credential_idx").on(t.credentialId)]);
+
 export const certificates = pgTable("certificates", {
   ...entry(),
   assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
@@ -386,9 +393,10 @@ export const integrationLinks = pgTable("integration_links", {
 // attachments, favourites, version history) is left where it is, so restoring puts it all back;
 // emptying the bin, or its retention running out, removes those too. See lib/trash.ts.
 export type TrashLinks = {
-  // A system's linked credentials, in order; or the systems a credential was linked to.
+  // A system's or Web login's linked credentials, in order; or the systems and Web logins a credential was linked to.
   credentialIds?: string[];
   assetIds?: string[];
+  itemIds?: string[];
   // Certificates and checklists that pointed at a deleted system (their link is cleared on delete).
   linkedCertificates?: string[];
   checklistRuns?: string[];

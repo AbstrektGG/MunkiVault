@@ -6,10 +6,10 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { deleteEntryAction, entryInfoAction } from "@/app/actions";
 import { has, requireOrg } from "@/lib/access";
-import { ENTITIES, defFor, isKind, optionLabel, type FieldDef } from "@/lib/entities";
+import { ENTITIES, defFor, isKind, optionLabel, type FieldDef, canLinkCredentials } from "@/lib/entities";
 import { fmtDateTime } from "@/lib/format";
 import { getEntry, linkedEntries } from "@/lib/store";
-import { devicesUsing, linkedCredentials } from "@/lib/credentials";
+import { devicesUsing, itemLinkedCredentials, itemsUsing, linkedCredentials } from "@/lib/credentials";
 import { EntryActions } from "@/components/EntryActions";
 import { FavouriteButton } from "@/components/extras/FavouriteButton";
 import { EntryIconButton } from "@/components/extras/EntryIconButton";
@@ -49,7 +49,9 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
   const [creds, certs] = kind === "assets"
     ? await Promise.all([linkedCredentials(id), linkedEntries("certificates", orgId, id)])
     : [[], []];
-  const usedBy = kind === "credentials" ? await devicesUsing(id) : [];
+  const linksCredentials = kind === "items" && canLinkCredentials(kind, entry.type as string | null);
+  const itemCreds = linksCredentials ? await itemLinkedCredentials(id) : [];
+  const [usedBy, usedByItems] = kind === "credentials" ? await Promise.all([devicesUsing(id), itemsUsing(id)]) : [[], []];
   const [tags, suggestions, fav, related, files] = await Promise.all([
     tagsOf(kind, id), tagSuggestions([orgId]), isFavourite(user.id, kind, id), relatedTo(kind, id), attachmentsOf(kind, id),
   ]);
@@ -163,6 +165,32 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
         </section>
       ) : null}
 
+      {linksCredentials ? (
+        <section className="card">
+          <div className="card-head">
+            <h2>Linked credentials</h2>
+            {canEdit ? (
+              <div className="row">
+                <Link className="btn btn-sm" href={`${base}/edit#credentials`}><Link2 size={14} />Link or change</Link>
+                <Link className="btn btn-sm" href={`/orgs/${orgId}/credentials/new?linkTo=${id}${entry.folderId ? `&folder=${entry.folderId}` : ""}`}><Plus size={14} />New credential</Link>
+              </div>
+            ) : null}
+          </div>
+          {itemCreds.length ? (
+            <table><tbody>
+              {itemCreds.map((c, i) => (
+                <tr key={c.id}>
+                  <td className="primary"><Link href={`/orgs/${orgId}/credentials/${c.id}`} className="with-icon"><EntryIcon icon="credential" />{c.name}</Link></td>
+                  <td>{i === 0 ? <span className="badge badge-accent">Default</span> : null}</td>
+                  <td className="mono">{c.username ? <span className="row">{c.username}<CopyButton value={c.username} /></span> : ""}</td>
+                  <td>{c.password ? <SecretReveal orgId={orgId} id={c.id} field="password" canReveal={canReveal} /> : null}</td>
+                </tr>
+              ))}
+            </tbody></table>
+          ) : <div className="card-body muted">No credentials linked.{canEdit ? " Use Link or change to pick one, or New credential to add one." : ""}</div>}
+        </section>
+      ) : null}
+
       {kind === "assets" ? (
         <section className="card">
           <div className="card-head">
@@ -185,8 +213,8 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
 
       {kind === "credentials" ? (
         <section className="card">
-          <div className="card-head"><h2>Used by</h2><span className="muted small">Link credentials from a device&apos;s properties</span></div>
-          {usedBy.length ? (
+          <div className="card-head"><h2>Used by</h2><span className="muted small">Link credentials from a system&apos;s or Web login&apos;s properties</span></div>
+          {usedBy.length || usedByItems.length ? (
             <table><tbody>
               {usedBy.map((d) => (
                 <tr key={d.id}>
@@ -194,8 +222,14 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
                   <td className="mono">{d.hostname ?? ""}</td>
                 </tr>
               ))}
+              {usedByItems.map((d) => (
+                <tr key={d.id}>
+                  <td className="primary"><Link href={`/orgs/${orgId}/items/${d.id}`} className="with-icon"><EntryIcon icon={`item:${d.type}`} />{d.name}</Link></td>
+                  <td className="mono">{typeof d.data?.url === "string" ? d.data.url : ""}</td>
+                </tr>
+              ))}
             </tbody></table>
-          ) : <div className="card-body muted">No devices use this credential.</div>}
+          ) : <div className="card-body muted">Nothing uses this credential yet.</div>}
         </section>
       ) : null}
 
