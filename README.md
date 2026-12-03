@@ -91,7 +91,7 @@ two-factor changes (`src/lib/demo.ts`).
 
 It is private. `src/middleware.ts` answers only requests carrying `MUNKIVAULT_DEMO_GATE_SECRET`, and
 only the MunkiSee app server holds that secret: it serves the demo at `app.munkiwho.com/vault/` to the
-tenants on its `MUNKIVAULT_DEMO_TENANTS` list, while signed in (MunkiSee: `api/src/services/vaultDemo.js`).
+tenants on its `MUNKIVAULT_DEMO_TENANTS` list, while signed in (MunkiSee: `api/src/services/vaultGate.js`).
 MunkiWho's sidebar shows a MunkiVault demo link to those tenants only.
 
 To run it on the shared server, from this repository:
@@ -102,6 +102,28 @@ To run it on the shared server, from this repository:
 
 It builds the demo under `/vault` (`MUNKIVAULT_BASE_PATH`), joins the `munkisee-edge` network with no
 published port, and prints the three settings to add to the MunkiSee app's `.env`.
+
+## Our hosted vault
+
+MunkiVault is self-hosted, with one exception: we run one real install ourselves, for our own
+internal MunkiWho tenant. It is a normal install (live data, nothing wiped, licensed with a
+MunkiWho key, its own sign-in) and as private as the demo: `MUNKIVAULT_GATE_SECRET` turns on the
+same gate in `src/middleware.ts`, and only the MunkiSee app server holds it. That server serves it at
+`app.munkiwho.com/munkivault/` to the tenants on its `MUNKIVAULT_CLOUD_TENANTS` list, while signed in
+(MunkiSee: `api/src/services/vaultGate.js`), and MunkiWho's sidebar shows a MunkiVault link to those
+tenants only.
+
+To run it on the shared server, from this repository:
+
+```bash
+./scripts/cloud-setup.sh
+```
+
+It builds under `/munkivault`, joins the `munkisee-edge` network with no published port, keeps its
+own database and attachments volumes, and prints the three settings to add to the MunkiSee app's
+`.env`. Open it from MunkiWho straight away to create the administrator, and keep a copy of
+`MUNKIVAULT_MASTER_KEY` from `.env.cloud` away from the server. Updates and backups are in the
+comments at the top of `docker-compose.cloud.yml`.
 
 ## Running with npm (development)
 
@@ -191,6 +213,7 @@ Notes:
 | `MUNKIVAULT_LICENSE_KEY` | Your MunkiWho licence key. Optional: a key saved under Settings, Licence and updates takes over from this |
 | `MUNKIVAULT_LICENSE_SERVER_URL` | The licence and download server. Default `https://api.munkisee.com`; change only when told to |
 | `MUNKIVAULT_UPDATE_CHECK` | `off` stops the update check |
+| `MUNKIVAULT_GATE_SECRET` | Only for an install behind the MunkiSee server (our hosted vault): answer only requests carrying this secret. Leave unset on a normal install |
 
 ### Integrations
 
