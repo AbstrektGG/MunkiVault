@@ -26,6 +26,7 @@ single sign-on.
 | Certificates | Fetch a live certificate from any host and port, track expiry, re-check on demand |
 | Expirations | On the Dashboard: certificates, passwords and warranties that are expired or due within 30, 60, 90 days or a year, across all organizations |
 | Runbooks | Documentation, Runbooks: every Markdown document across your organizations in one list, filterable by title and organization, with New runbook |
+| Scripts | Tools, Scripts: a script repository of every Script entry (PowerShell, shell, batch, Python, SQL) across your organizations. Search titles, notes and the script text, filter by language and organization, copy or download each as a file with the right extension, and start a new one. Each script stays in its organization's vault, with its history and access |
 | Documents | Markdown editor with toolbar, split preview and sanitised rendering |
 | Password generator | Password (length, character sets, skip misread characters, never repeat, also include, never use), Passphrase (2,048-word list, separator, capitalisation, digits and symbol on the end) and Readable (two words, symbol and number, for temporary passwords). Strength in bits with a time-to-guess estimate, up to 20 at once with copy all, and settings remembered per browser. Runs in the browser; also on every credential form |
 | Version history | Every save is a version. Field level changes, line diffs for Markdown, one click restore |

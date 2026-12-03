@@ -257,6 +257,8 @@ span.tree-toggle { cursor: default; }
 .code-block { position: relative; }
 .code-block pre { margin: 0; padding: 10px 12px; background: var(--mv-surface-2); border-radius: var(--mv-radius-md); font-family: var(--mv-font-mono); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
 .code-block .btn { position: absolute; top: 6px; right: 6px; }
+.code-block > .row { position: absolute; top: 6px; right: 6px; }
+.code-block > .row .btn { position: static; }
 .secret output.multiline, .secret-view.multiline { white-space: pre-wrap; display: block; max-height: 320px; overflow: auto; font-size: 12.5px; width: 100%; }
 .secret-view.multiline { text-align: left; }
 

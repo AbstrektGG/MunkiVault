@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { DownloadButton } from "@/components/DownloadButton";
+import { scriptFileName } from "@/lib/scripts";
 import { notFound } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
 import { ExternalLink, History, Link2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -68,7 +70,16 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
     if (f.kind === "secret") return v ? <SecretReveal orgId={orgId} id={id} kind={kind} field={f.name} canReveal={canReveal} multiline={f.multiline} /> : null;
     if (v === null || v === "") return null;
     if (f.kind === "markdown") return <Markdown source={String(v)} />;
-    if (f.kind === "code") return <div className="code-block"><pre>{String(v)}</pre><CopyButton value={String(v)} /></div>;
+    if (f.kind === "code") {
+      return (
+        <div className="code-block"><pre>{String(v)}</pre>
+          <span className="row" style={{ gap: 6 }}>
+            <CopyButton value={String(v)} />
+            {kind === "items" && entry!.type === "script" ? <DownloadButton text={String(v)} fileName={scriptFileName(entry!.name, entry!.language as string | null)} /> : null}
+          </span>
+        </div>
+      );
+    }
     if (f.copy && f.kind === "textarea") return <div className="code-block"><pre>{String(v)}</pre><CopyButton value={String(v)} /></div>;
     if (f.copy) return <span className="row"><span className={f.mono ? "mono" : undefined}>{v}</span><CopyButton value={String(v)} /></span>;
     if (f.kind === "asset") return linkedAsset ? <Link href={`/orgs/${orgId}/assets/${linkedAsset.id}`}>{linkedAsset.name}</Link> : null;

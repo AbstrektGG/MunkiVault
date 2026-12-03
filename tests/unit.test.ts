@@ -206,3 +206,13 @@ test("demo banner wording: 5 minute steps, then a timer for the last 10 minutes"
   assert.equal(demoTimeLeft(400).text, "0:01");
   assert.equal(demoTimeLeft(0).over, true);
 });
+
+test("script file names: safe title plus the language's extension", async () => {
+  const { scriptFileName, languageLabel } = await import("../src/lib/scripts");
+  assert.equal(scriptFileName("Unlock AD user", "powershell"), "Unlock-AD-user.ps1");
+  assert.equal(scriptFileName("Backup: nightly/../rsync", "bash"), "Backup-nightly..rsync.sh");
+  assert.equal(scriptFileName("***", "python"), "script.py");
+  assert.equal(scriptFileName("Notes", "other"), "Notes.txt");
+  assert.equal(languageLabel("cmd"), "Batch / CMD");
+  assert.equal(languageLabel(undefined), "Other");
+});

@@ -54,15 +54,15 @@ export function NavLink({ href, exact, children }: { href: string; exact?: boole
   return <Link href={href} aria-current={active ? "page" : undefined}>{children}</Link>;
 }
 
-export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+export function CopyButton({ value, label = "Copy", title }: { value: string; label?: string; title?: string }) {
   const [done, setDone] = useState(false);
   return (
-    <button type="button" className="btn btn-sm" onClick={async () => {
+    <button type="button" className={`btn btn-sm${label ? "" : " btn-icon"}`} title={title} aria-label={label ? undefined : title} onClick={async () => {
       if (!(await copyText(value))) return;
       setDone(true);
       setTimeout(() => setDone(false), 1500);
     }}>
-      {done ? <Check size={14} /> : <Copy size={14} />}{done ? "Copied" : label}
+      {done ? <Check size={14} /> : <Copy size={14} />}{label ? (done ? "Copied" : label) : null}
     </button>
   );
 }
