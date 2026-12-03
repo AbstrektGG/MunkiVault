@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/BackLink";
 import { requireOrg } from "@/lib/access";
 import { defFor, isKind } from "@/lib/entities";
 import { getEntry, listEntries } from "@/lib/store";
@@ -25,7 +26,7 @@ export default async function EditEntry({ params }: { params: Promise<{ orgId: s
   const linkedIds = kind === "assets" ? (await linkedCredentials(id)).map((c) => c.id) : [];
   return (
     <div className="stack">
-      <h2>Edit {entry.name}</h2>
+      <div><BackLink href={`/orgs/${orgId}/${kind}/${id}`} label={entry.name} /><h2>Edit {entry.name}</h2></div>
       <EntryForm kind={kind} orgId={orgId} id={id} version={entry.version} values={values} stored={stored} assets={assets}
         folders={folderOptions(await listFolders(orgId))} folderId={(entry.folderId as string | null) ?? null} type={kind === "items" ? String(entry.type) : undefined}
         credentialOptions={credentialOptions} linkedIds={linkedIds} cancelHref={`/orgs/${orgId}/${kind}/${id}`} />

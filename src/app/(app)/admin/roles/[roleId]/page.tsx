@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -18,7 +19,7 @@ export default async function RolePage({ params }: { params: Promise<{ roleId: s
   const uses = await db.$count(grants, eq(grants.roleId, roleId));
   return (
     <div className="stack" style={{ maxWidth: 820 }}>
-      <div><div className="crumbs"><Link href="/admin/roles">Roles</Link></div><h2 style={{ fontSize: 19 }}>{role.name}</h2></div>
+      <div><BackLink href="/admin/roles" label="Roles" /><div className="crumbs"><Link href="/admin/roles">Roles</Link></div><h2 style={{ fontSize: 19 }}>{role.name}</h2></div>
       <RoleForm role={role} />
       <section className="card card-body">
         <h2>Delete role</h2>

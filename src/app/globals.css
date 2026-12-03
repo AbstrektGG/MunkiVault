@@ -385,6 +385,10 @@ span.tree-toggle { cursor: default; }
 /* Breadcrumbs take the eyebrow's place above a title. */
 .crumbs { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.16em; color: var(--mv-text-faint); margin-bottom: 6px; }
 .crumbs a { color: var(--mv-accent); }
+/* "Back to ..." above a sub-page's title. */
+.back-link { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 13px; font-weight: 600; color: var(--mv-text-muted); }
+.back-link:hover { color: var(--mv-accent); text-decoration: none; }
+.page-head > div > .back-link { display: flex; width: max-content; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .grid-2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

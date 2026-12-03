@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/BackLink";
 import { requireOrg } from "@/lib/access";
 import { ASSET_TYPES, PROTOCOLS, defFor, isItemType, isKind, lowerLabel } from "@/lib/entities";
 import { listEntries } from "@/lib/store";
@@ -26,7 +27,12 @@ export default async function NewEntry({ params, searchParams }: { params: Promi
   const folderId = allFolders.some((f) => f.id === folder) ? folder! : null;
   return (
     <div className="stack">
-      <h2>New {lowerLabel(def.singular)}</h2>
+      <div>
+        {folderId
+          ? <BackLink href={`/orgs/${orgId}/folders/${folderId}`} label={allFolders.find((f) => f.id === folderId)!.name} />
+          : <BackLink href={`/orgs/${orgId}`} label="top level" />}
+        <h2>New {lowerLabel(def.singular)}</h2>
+      </div>
       {linkDevice ? <p className="muted">It will be linked to {linkDevice.name} when you save.</p> : null}
       <EntryForm kind={kind} orgId={orgId} id={null} version={0} stored={[]} assets={assets}
         values={{ ...presets, assetId: assets.some((a) => a.id === preset) ? preset! : null, name: name ? String(name).slice(0, 200) : null }}
