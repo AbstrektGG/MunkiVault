@@ -22,7 +22,7 @@ import { snapshotOf } from "@/lib/store";
 import { forgetOrgFiles, isFavourite } from "@/lib/extras";
 import { adminReset2fa, startChallenge } from "./twofactor-actions";
 import { withBase } from "@/lib/base-path";
-import { blockInDemo, DEMO_REFUSAL, demoUser, isDemo } from "@/lib/demo";
+import { blockInDemo, DEMO_REFUSAL, demoUser, isDemo, startDemoClock } from "@/lib/demo";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -64,6 +64,7 @@ export async function demoLoginAction() {
   if (!isDemo()) redirect("/login");
   const user = await demoUser();
   await createSession(user.id);
+  await startDemoClock(true);
   redirect("/");
 }
 

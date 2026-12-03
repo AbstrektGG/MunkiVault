@@ -5,7 +5,7 @@
 #   Update:      docker compose -f docker-compose.demo.yml -p munkivault-demo --env-file .env.demo up -d --build
 #
 # A separate project from any real install, with its own database, running with MUNKIVAULT_DEMO=on:
-# one sample vault that is wiped and filled again every hour. See src/lib/demo.ts.
+# one sample vault that is wiped and filled again an hour after each visit starts. See src/lib/demo.ts.
 #
 # No port is published. The app joins munkisee-edge, the private network the MunkiSee app server is
 # already on, as "munkivault-demo", and only answers requests carrying MUNKIVAULT_DEMO_GATE_SECRET

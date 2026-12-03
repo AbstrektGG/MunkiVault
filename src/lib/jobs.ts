@@ -19,7 +19,7 @@ export async function runDueJobs(now = new Date()) {
   if (running) return;
   running = true;
   try {
-    // The demo runs one job: wiping the vault and filling it again on the hour. Alerts,
+    // The demo runs one job: wiping the vault and filling it again when a visit's hour is up. Alerts,
     // breach checks, Entra ID sync, licence and update checks would all reach outside it.
     if (isDemo()) {
       if (await demoResetDue(now.getTime())) await resetDemo();
@@ -71,5 +71,6 @@ export function startJobs() {
   if (g.__munkiJobs) return;
   g.__munkiJobs = true;
   setTimeout(() => void runDueJobs(), isDemo() ? 2_000 : 20_000);
-  setInterval(() => void runDueJobs(), EVERY).unref();
+  // The demo checks every minute, so its wipe lands when the banner says.
+  setInterval(() => void runDueJobs(), isDemo() ? 60_000 : EVERY).unref();
 }

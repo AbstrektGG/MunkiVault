@@ -2,15 +2,16 @@ import Link from "next/link";
 import { licenceView } from "@/lib/licence";
 import { reasonText } from "@/lib/licence-rules";
 import { updateStatus } from "@/lib/updates";
-import { demoTimes, isDemo } from "@/lib/demo";
+import { isDemo, startDemoClock } from "@/lib/demo";
 
 // A line above every page when MunkiVault is not fully licensed, or a newer version is out.
 // Everyone sees the read-only notice, since it explains why nothing can be edited; the warnings that
 // only an administrator can act on (activation, grace, updates) are shown to administrators only.
 export async function LicenceNotice({ isAdmin }: { isAdmin: boolean }) {
   if (isDemo()) {
-    const { nextReset } = await demoTimes();
-    const mins = nextReset ? Math.max(1, Math.ceil((nextReset.getTime() - Date.now()) / 60_000)) : null;
+    // Signed in from an earlier visit, after the vault was refilled: this page view starts the clock.
+    const nextReset = await startDemoClock(false);
+    const mins = Math.max(1, Math.ceil((nextReset.getTime() - Date.now()) / 60_000));
     return (
       <div className="notice-bar info" role="status">
         <span>

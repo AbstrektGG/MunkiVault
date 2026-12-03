@@ -14,8 +14,10 @@ import type { Kind } from "./entities";
 // The MunkiVault demo, at app.munkiwho.com/vault/.
 //
 // MUNKIVAULT_DEMO=on turns one install into a sandbox for showing MunkiVault off: one click signs you
-// in as the demo administrator, you can look around and change things, and every hour the whole vault
-// is wiped and filled again with the same made-up customers. Nothing in it is real.
+// in as the demo administrator and can look around and change things. Each visit gets a full hour:
+// the clock starts when someone opens the demo, and when it runs out the whole vault is wiped and filled
+// again with the same made-up customers. Between visits it waits, fresh, with no clock running. Nothing
+// in it is real.
 //
 // It is not public. src/middleware.ts refuses every request that did not come through the MunkiSee
 // server, which lets through only our own MunkiWho tenant while signed in (MunkiSee:
@@ -31,7 +33,7 @@ export const isDemo = () => process.env.MUNKIVAULT_DEMO === "on";
 export const DEMO_EMAIL = "demo@munkivault.demo";
 const RESET_SETTING = "demo_state";
 
-/** How often the vault is wiped and filled again, in minutes. MUNKIVAULT_DEMO_RESET_MINUTES, default 60. */
+/** How long a visit lasts before the vault is wiped and filled again, in minutes. MUNKIVAULT_DEMO_RESET_MINUTES, default 60. */
 export const resetMinutes = () => Math.min(24 * 60, Math.max(10, Number(process.env.MUNKIVAULT_DEMO_RESET_MINUTES) || 60));
 
 export const DEMO_REFUSAL = "Not available in the demo. Everything else works: try adding, editing and revealing entries.";
@@ -41,16 +43,46 @@ export function blockInDemo() {
   if (isDemo()) throw new Error(DEMO_REFUSAL);
 }
 
-/** When the vault was last filled, and when it will be wiped next. */
-export async function demoTimes(): Promise<{ lastReset: Date | null; nextReset: Date | null }> {
+type DemoState = { resetAt?: string; endsAt?: string | null };
+
+async function readState(): Promise<DemoState | null> {
   const [row] = await db.select().from(appSettings).where(eq(appSettings.key, RESET_SETTING)).limit(1);
-  const at = typeof row?.value?.resetAt === "string" ? new Date(row.value.resetAt) : null;
-  return { lastReset: at, nextReset: at ? new Date(at.getTime() + resetMinutes() * 60_000) : null };
+  return (row?.value as DemoState | undefined) ?? null;
 }
 
+async function writeState(value: DemoState) {
+  await db.insert(appSettings).values({ key: RESET_SETTING, value })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: new Date() } });
+}
+
+/** When the vault was last filled, and when it will be wiped next (null while nobody has opened it since). */
+export async function demoTimes(): Promise<{ lastReset: Date | null; nextReset: Date | null }> {
+  const s = await readState();
+  return {
+    lastReset: typeof s?.resetAt === "string" ? new Date(s.resetAt) : null,
+    nextReset: typeof s?.endsAt === "string" ? new Date(s.endsAt) : null,
+  };
+}
+
+/** Due when the current visit's hour is up, or when the vault has never been filled. */
 export async function demoResetDue(now = Date.now()): Promise<boolean> {
-  const { nextReset } = await demoTimes();
-  return !nextReset || now >= nextReset.getTime();
+  const s = await readState();
+  if (!s?.resetAt) return true;
+  return typeof s.endsAt === "string" && now >= Date.parse(s.endsAt);
+}
+
+/**
+ * Starts the clock. `fresh` is someone opening the demo (Enter the demo, or the MunkiWho link): they get
+ * the full time from now, never less than whoever is already in it has left. Otherwise (any page) it only
+ * starts a clock that is not running, for someone still signed in from an earlier visit.
+ */
+export async function startDemoClock(fresh: boolean, now = Date.now()): Promise<Date> {
+  const s = (await readState()) ?? {};
+  const running = typeof s.endsAt === "string" ? Date.parse(s.endsAt) : null;
+  const full = now + resetMinutes() * 60_000;
+  const ends = running !== null && running > now && (!fresh || running >= full) ? running : full;
+  if (ends !== running) await writeState({ ...s, endsAt: new Date(ends).toISOString() });
+  return new Date(ends);
 }
 
 /** The account every visitor signs in as. Has no password, so it can only be entered through the demo button. */
@@ -83,9 +115,8 @@ async function doReset() {
   await db.delete(users).where(ne(users.email, DEMO_EMAIL));
   await db.delete(appSettings).where(ne(appSettings.key, RESET_SETTING));
   await seed();
-  const value = { resetAt: new Date().toISOString() };
-  await db.insert(appSettings).values({ key: RESET_SETTING, value })
-    .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: new Date() } });
+  // Filled and waiting: the next visitor starts the clock.
+  await writeState({ resetAt: new Date().toISOString(), endsAt: null });
 }
 
 // ---------- The sample data ----------

@@ -81,8 +81,9 @@ MunkiVault never installs anything by itself. Set `MUNKIVAULT_UPDATE_CHECK=off` 
 ## The demo
 
 `MUNKIVAULT_DEMO=on` turns an install into a demo: one sample vault with two made-up customers,
-entered with one click as a shared demo administrator, and wiped and filled again every hour
-(`MUNKIVAULT_DEMO_RESET_MINUTES`). It has no licence, makes no outside connections, keeps no IP
+entered with one click as a shared demo administrator. Each visit gets a full hour
+(`MUNKIVAULT_DEMO_RESET_MINUTES`) from when it opens the demo, by Enter the demo or at `/start`
+(where MunkiWho's link lands); then the vault is wiped and filled again, and waits for the next visit. It has no licence, makes no outside connections, keeps no IP
 addresses, and refuses uploads, alerts, single sign-on, breach checks, Entra ID, account, password and
 two-factor changes (`src/lib/demo.ts`).
 
