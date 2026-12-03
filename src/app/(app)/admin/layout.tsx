@@ -5,7 +5,8 @@ import { PageHead } from "@/components/server";
 
 export const metadata = { title: "Settings" };
 
-// Every administrator-only setting, as tabs on one Settings page.
+// Every administrator-only setting, listed down the left of one Settings page (across the top on a
+// narrow screen).
 export default async function SettingsLayout({ children }: { children: ReactNode }) {
   await requireAdmin();
   const tabs: [string, string, boolean?][] = [
@@ -16,10 +17,12 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   return (
     <div className="stack">
       <PageHead eyebrow="Administration" title="Settings" />
-      <nav className="tabs settings-tabs" aria-label="Settings sections">
-        {tabs.map(([href, label, exact]) => <NavLink key={href} href={href} exact={exact}>{label}</NavLink>)}
-      </nav>
-      {children}
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Settings sections">
+          {tabs.map(([href, label, exact]) => <NavLink key={href} href={href} exact={exact}>{label}</NavLink>)}
+        </nav>
+        <div className="settings-body stack">{children}</div>
+      </div>
     </div>
   );
 }
