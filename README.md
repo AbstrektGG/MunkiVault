@@ -80,35 +80,12 @@ Every 6 hours MunkiVault asks the Munki download server for the current release
 Licence and updates shows the command to run (see [Updating an existing install](#updating-an-existing-install)).
 MunkiVault never installs anything by itself. Set `MUNKIVAULT_UPDATE_CHECK=off` to stop checking.
 
-## The demo
-
-`MUNKIVAULT_DEMO=on` turns an install into a demo: one sample vault with two made-up customers,
-entered with one click as a shared demo administrator. Each visit gets a full hour
-(`MUNKIVAULT_DEMO_RESET_MINUTES`) from when it opens the demo, by Enter the demo or at `/start`
-(where MunkiWho's link lands); then the vault is wiped and filled again, and waits for the next visit. It has no licence, makes no outside connections, keeps no IP
-addresses, and refuses uploads, alerts, single sign-on, breach checks, Entra ID, account, password and
-two-factor changes (`src/lib/demo.ts`).
-
-It is private. `src/middleware.ts` answers only requests carrying `MUNKIVAULT_DEMO_GATE_SECRET`, and
-only the MunkiSee app server holds that secret: it serves the demo at `app.munkiwho.com/vault/` to the
-tenants on its `MUNKIVAULT_DEMO_TENANTS` list, while signed in (MunkiSee: `api/src/services/vaultGate.js`).
-MunkiWho's sidebar shows a MunkiVault demo link to those tenants only.
-
-To run it on the shared server, from this repository:
-
-```bash
-./scripts/demo-setup.sh
-```
-
-It builds the demo under `/vault` (`MUNKIVAULT_BASE_PATH`), joins the `munkisee-edge` network with no
-published port, and prints the three settings to add to the MunkiSee app's `.env`.
-
 ## Our hosted vault
 
 MunkiVault is self-hosted, with one exception: we run one real install ourselves, for our own
 internal MunkiWho tenant. It is a normal install (live data, nothing wiped, licensed with a
-MunkiWho key, its own sign-in) and as private as the demo: `MUNKIVAULT_GATE_SECRET` turns on the
-same gate in `src/middleware.ts`, and only the MunkiSee app server holds it. That server serves it at
+MunkiWho key, its own sign-in) but private: `MUNKIVAULT_GATE_SECRET` turns on a gate in
+`src/middleware.ts` that answers only requests carrying it, and only the MunkiSee app server holds it. That server serves it at
 `app.munkiwho.com/munkivault/` to the tenants on its `MUNKIVAULT_CLOUD_TENANTS` list, while signed in
 (MunkiSee: `api/src/services/vaultGate.js`), and MunkiWho's sidebar shows a MunkiVault link to those
 tenants only.

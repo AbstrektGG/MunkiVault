@@ -3,7 +3,6 @@ import { requireAdmin } from "@/lib/auth";
 import { licenceServerUrl, licenceView } from "@/lib/licence";
 import { reasonText, type LicenceState } from "@/lib/licence-rules";
 import { updateStatus } from "@/lib/updates";
-import { isDemo } from "@/lib/demo";
 import { fmtDateTime } from "@/lib/format";
 import { ActionForm, Submit } from "@/components/ui";
 
@@ -20,17 +19,6 @@ const when = (iso: string | null) => (iso ? fmtDateTime(new Date(iso)) : "Never"
 
 export default async function LicencePage() {
   await requireAdmin();
-  if (isDemo()) {
-    return (
-      <section className="card card-body" style={{ maxWidth: 900 }}>
-        <h2 style={{ marginBottom: 6 }}>Not in the demo</h2>
-        <p className="muted">
-          A real install checks in with the MunkiWho licence it comes with, and tells administrators here when a new
-          version is out. The demo has no licence and never checks in.
-        </p>
-      </section>
-    );
-  }
   const [l, u] = await Promise.all([licenceView(), updateStatus()]);
   const [label, tone] = STATE[l.state];
   return (

@@ -15,7 +15,7 @@ const SETTING = "updates";
 const EVERY_MS = 6 * 3_600_000;
 
 export const updateServerUrl = () => (process.env.MUNKIVAULT_DOWNLOADS_URL || licenceServerUrl()).replace(/\/+$/, "");
-export const updateCheckEnabled = () => process.env.MUNKIVAULT_UPDATE_CHECK !== "off" && process.env.MUNKIVAULT_DEMO !== "on";
+export const updateCheckEnabled = () => process.env.MUNKIVAULT_UPDATE_CHECK !== "off";
 
 type Stored = { latest?: Release | null; checkedAt?: string | null; error?: string | null };
 

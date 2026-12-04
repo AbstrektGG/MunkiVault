@@ -62,8 +62,6 @@ export async function licenceView(): Promise<LicenceView> {
 
 /** Whether content may be created, edited and deleted right now. */
 export async function isLicensed(): Promise<boolean> {
-  // The demo carries no licence and never checks in (lib/demo.ts).
-  if (process.env.MUNKIVAULT_DEMO === "on") return true;
   return (await licenceView()).licensed;
 }
 
@@ -116,7 +114,6 @@ export async function saveLicenceKey(key: string, userId: string) {
 
 /** True when a scheduled check-in is due. */
 export async function licenceCheckDue(now = Date.now()): Promise<boolean> {
-  if (process.env.MUNKIVAULT_DEMO === "on") return false;
   const rec = await record();
   if (!rec.lastCheckAt) return true;
   // Retry sooner while the server is unreachable, so an outage ends as soon as it is over.

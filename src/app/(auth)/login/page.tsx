@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { LogIn } from "lucide-react";
-import { demoLoginAction, loginAction } from "@/app/actions";
-import { isDemo, resetMinutes } from "@/lib/demo";
+import { loginAction } from "@/app/actions";
 import { currentUser, hasAnyUser } from "@/lib/auth";
 import { ssoSettings } from "@/lib/oidc";
 import { Brand } from "@/components/Brand";
@@ -13,7 +12,6 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await currentUser()) redirect("/");
-  if (isDemo()) return <DemoWelcome />;
   if (!(await hasAnyUser())) redirect("/setup");
   const { error } = await searchParams;
   const sso = await ssoSettings();
@@ -46,26 +44,3 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   );
 }
 
-// The demo has no passwords: one button signs you in as the shared demo administrator. Only our own
-// MunkiWho tenant, signed in, ever reaches this page (src/middleware.ts).
-function DemoWelcome() {
-  return (
-    <main className="auth">
-      <div className="card auth-card" style={{ maxWidth: 460 }}>
-        <Brand href="/login" />
-        <div className="eyebrow">Live demo</div>
-        <h1 style={{ marginBottom: 10 }}>Try MunkiVault</h1>
-        <p className="muted" style={{ marginBottom: 18 }}>
-          A working vault for two made-up customers: systems, passwords, one-time codes, certificates and runbooks.
-          Look around, reveal a password, add an entry. Everything here is invented.
-        </p>
-        <form action={demoLoginAction}><Submit className="btn btn-primary btn-block">Enter the demo</Submit></form>
-        <ul className="plain-list muted small" style={{ marginTop: 18 }}>
-          <li>Shared with everyone on your team who opens it, so do not type anything real.</li>
-          <li>Wiped and filled again every {resetMinutes()} minutes.</li>
-          <li>Uploads, alerts, single sign-on and account settings are turned off.</li>
-        </ul>
-      </div>
-    </main>
-  );
-}

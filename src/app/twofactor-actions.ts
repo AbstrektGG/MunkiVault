@@ -11,13 +11,11 @@ import { decryptSecret, encryptSecret, randomToken, sha256, verifyPassword } fro
 import { newRecoveryCodes, newSecret, useRecoveryCode, verifyTotp } from "@/lib/twofactor";
 import type { FormState } from "./actions";
 import { COOKIE_PATH } from "@/lib/base-path";
-import { blockInDemo, DEMO_REFUSAL, isDemo } from "@/lib/demo";
 
 export type SetupState = { error?: string; recovery?: string[] } | null;
 
 // Step 1 of setup: a fresh secret is stored (not yet active) and shown as a QR code.
 export async function beginTotpSetup() {
-  blockInDemo(); // The shared demo must not allow this (lib/demo.ts).
   const user = await requireUser();
   if (!user.passwordHash) throw new Error("Two-factor sign-in is for local passwords; your single sign-on provider handles MFA.");
   if (user.totpEnabled) return;
@@ -26,7 +24,6 @@ export async function beginTotpSetup() {
 
 // Step 2: the first code from the app proves it is set up; recovery codes are shown once.
 export async function confirmTotpSetupAction(_prev: SetupState, form: FormData): Promise<SetupState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const user = await requireUser();
   if (user.totpEnabled) return { error: "Two-factor sign-in is already on." };
   if (!user.totpSecret) return { error: "Start the setup again." };
@@ -47,7 +44,6 @@ async function checkCurrentCode(user: typeof users.$inferSelect, code: string): 
 }
 
 export async function regenerateRecoveryAction(_prev: SetupState, form: FormData): Promise<SetupState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const user = await requireUser();
   if (!user.totpEnabled) return { error: "Two-factor sign-in is off." };
   if (!(await checkCurrentCode(user, String(form.get("code") ?? "")))) return { error: "Enter a current code from your authenticator app." };
@@ -58,7 +54,6 @@ export async function regenerateRecoveryAction(_prev: SetupState, form: FormData
 }
 
 export async function disableTotpAction(_prev: FormState, form: FormData): Promise<FormState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const user = await requireUser();
   if (!(await verifyPassword(String(form.get("password") ?? ""), user.passwordHash))) return { error: "Your password is incorrect." };
   if (!(await checkCurrentCode(user, String(form.get("code") ?? "")))) return { error: "Enter a current code from your authenticator app." };
@@ -127,7 +122,6 @@ export async function cancelChallengeAction() {
 }
 
 export async function adminReset2fa(userId: string) {
-  blockInDemo(); // The shared demo must not allow this (lib/demo.ts).
   await db.update(users).set({ totpEnabled: false, totpSecret: null, totpLastStep: null, recoveryCodes: [] }).where(eq(users.id, userId));
   await destroyUserSessions(userId);
 }

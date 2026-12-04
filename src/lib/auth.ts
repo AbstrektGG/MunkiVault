@@ -16,8 +16,6 @@ export type User = typeof users.$inferSelect;
 export const secureCookies = () => (process.env.APP_URL ?? "").startsWith("https://");
 
 export async function clientIp(): Promise<string | null> {
-  // The demo keeps no IP addresses: not in the audit log, not anywhere.
-  if (process.env.MUNKIVAULT_DEMO === "on") return null;
   // Background jobs run outside a request and have no client.
   let h: Awaited<ReturnType<typeof headers>>;
   try { h = await headers(); } catch { return null; }

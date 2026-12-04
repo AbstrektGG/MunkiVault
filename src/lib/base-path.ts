@@ -1,4 +1,4 @@
-// The path MunkiVault is served under, such as "/vault" for the demo at app.munkiwho.com/vault/.
+// The path MunkiVault is served under, such as "/munkivault" for our hosted vault at app.munkiwho.com/munkivault/.
 // Empty for a normal install at the root of its own address.
 //
 // Set at build time with MUNKIVAULT_BASE_PATH (next.config.mjs passes it through as
@@ -9,5 +9,5 @@ export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const withBase = (path: string) => `${BASE_PATH}${path}`;
 
-/** Cookies are scoped to the app's own path, so a demo under /vault sets nothing for the rest of the site. */
+/** Cookies are scoped to the app's own path, so a vault under /munkivault sets nothing for the rest of the site. */
 export const COOKIE_PATH = BASE_PATH || "/";

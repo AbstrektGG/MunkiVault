@@ -10,7 +10,6 @@ import { checkLicence, saveLicenceKey } from "@/lib/licence";
 import { reasonText } from "@/lib/licence-rules";
 import { checkForUpdates } from "@/lib/updates";
 import { applyRetention } from "@/lib/trash";
-import { blockInDemo, DEMO_REFUSAL, isDemo } from "@/lib/demo";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -33,7 +32,6 @@ function parseSso(form: FormData, currentSecret: string) {
 }
 
 export async function saveSsoAction(_prev: FormState, form: FormData): Promise<FormState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     const admin = await requireAdmin();
     const current = await ssoConfig();
@@ -47,7 +45,6 @@ export async function saveSsoAction(_prev: FormState, form: FormData): Promise<F
 }
 
 export async function testSsoAction(_prev: FormState, form: FormData): Promise<FormState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   try {
     await requireAdmin();
     const current = await ssoConfig();
@@ -62,7 +59,6 @@ export async function testSsoAction(_prev: FormState, form: FormData): Promise<F
 
 // Stops using the values saved here, so the OIDC_* environment variables apply again.
 export async function resetSsoAction() {
-  blockInDemo(); // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   await writeSetting("sso", null, admin.id);
   await audit(admin, "settings.sso_changed", { detail: "Using environment variables" });
@@ -70,7 +66,6 @@ export async function resetSsoAction() {
 }
 
 export async function saveSecurityAction(_prev: FormState, form: FormData): Promise<FormState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   const hours = Number(form.get("sessionHours"));
   if (!Number.isInteger(hours) || hours < 1 || hours > 720) return { error: "Session length must be between 1 and 720 hours." };
@@ -87,7 +82,6 @@ export async function saveSecurityAction(_prev: FormState, form: FormData): Prom
 // ---------- Licence and updates ----------
 
 export async function saveLicenceKeyAction(_prev: FormState, form: FormData): Promise<FormState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const admin = await requireAdmin();
   const key = String(form.get("licenceKey") ?? "").trim();
   if (key.length > 200) return { error: "That does not look like a licence key." };
@@ -101,7 +95,6 @@ export async function saveLicenceKeyAction(_prev: FormState, form: FormData): Pr
 }
 
 export async function checkLicenceNowAction(_prev: FormState): Promise<FormState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   await requireAdmin();
   const v = await checkLicence();
   revalidatePath("/", "layout");
@@ -110,7 +103,6 @@ export async function checkLicenceNowAction(_prev: FormState): Promise<FormState
 }
 
 export async function checkUpdatesNowAction(_prev: FormState): Promise<FormState> {
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   await requireAdmin();
   const u = await checkForUpdates();
   revalidatePath("/", "layout");
@@ -120,7 +112,6 @@ export async function checkUpdatesNowAction(_prev: FormState): Promise<FormState
 
 export async function saveRetentionAction(_prev: FormState, form: FormData): Promise<FormState> {
   const admin = await requireAdmin();
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   // Recycle bin and Version history are separate forms: only the fields a form carries change.
   const current = await retentionSettings();
   const field = (name: keyof typeof current, label: string, max: number): number | null => {
@@ -150,7 +141,6 @@ export async function saveRetentionAction(_prev: FormState, form: FormData): Pro
 
 export async function saveHealthAction(_prev: FormState, form: FormData): Promise<FormState> {
   const admin = await requireAdmin();
-  if (isDemo()) return { error: DEMO_REFUSAL }; // The shared demo must not allow this (lib/demo.ts).
   const off = form.get("oldAfterDaysOff") === "on";
   const days = Number(form.get("oldAfterDays"));
   const minLength = Number(form.get("minLength"));

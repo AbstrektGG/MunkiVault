@@ -1,18 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// The gate for an instance that sits behind the MunkiSee server and is never reached directly: the
-// demo, and our own hosted vault. MunkiSee lets through only the MunkiWho tenants allowed to open it,
+// The gate for an instance that sits behind the MunkiSee server and is never reached directly: our
+// own hosted vault. MunkiSee lets through only the MunkiWho tenants allowed to open it,
 // while signed in, and adds a header with a secret only the two of them know (MunkiSee:
 // api/src/services/vaultGate.js). Any request without it gets a plain 404.
 //
-// On when MUNKIVAULT_GATE_SECRET is set, or in demo mode with MUNKIVAULT_DEMO_GATE_SECRET. A normal
-// install sets neither, and the gate does nothing.
+// On when MUNKIVAULT_GATE_SECRET is set. A normal install leaves it unset, and the gate does nothing.
 //
 // Also sends old addresses on: Expirations (now on the Dashboard) and Settings, Retention (now Recycle bin and Version history).
 export function middleware(req: NextRequest) {
   const secret = gateSecret();
   if (secret !== null) {
-    const sent = req.headers.get("x-munkivault-gate") ?? req.headers.get("x-munkivault-demo-gate") ?? "";
+    const sent = req.headers.get("x-munkivault-gate") ?? "";
     if (!(secret.length >= 32 && sameText(sent, secret))) {
       return new NextResponse("Not found", { status: 404, headers: { "content-type": "text/plain" } });
     }
@@ -35,10 +34,8 @@ export function middleware(req: NextRequest) {
 
 /** The secret requests must carry, or null when this install is not behind a gate. */
 function gateSecret(): string | null {
-  const own = process.env.MUNKIVAULT_GATE_SECRET;
-  if (own !== undefined && own !== "") return own;
-  if (process.env.MUNKIVAULT_DEMO === "on") return process.env.MUNKIVAULT_DEMO_GATE_SECRET ?? "";
-  return null;
+  const secret = process.env.MUNKIVAULT_GATE_SECRET;
+  return secret ? secret : null;
 }
 
 /** Compares in time that does not depend on where the first difference is. */
