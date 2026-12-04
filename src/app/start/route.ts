@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
 import { createSession } from "@/lib/auth";
+import { withBase } from "@/lib/base-path";
 import { demoUser, isDemo, startDemoClock } from "@/lib/demo";
 
 // Where MunkiWho's "MunkiVault demo" link lands: signs in as the demo administrator and gives the
@@ -13,5 +13,8 @@ export async function GET() {
     await createSession(user.id);
     await startDemoClock(true);
   }
-  redirect("/");
+  // By hand, with the base path: redirect() in a route handler sends "/" as it is, which under
+  // /vault would land on the MunkiWho site instead of the demo. A relative Location keeps the host
+  // and scheme the browser used.
+  return new Response(null, { status: 303, headers: { location: withBase("/") } });
 }
