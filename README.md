@@ -125,6 +125,20 @@ own database and attachments volumes, and prints the three settings to add to th
 `MUNKIVAULT_MASTER_KEY` from `.env.cloud` away from the server. Updates and backups are in the
 comments at the top of `docker-compose.cloud.yml`.
 
+## Locked out
+
+If an administrator forgets their password, give the account a temporary one from the server:
+
+```bash
+docker compose exec app npm run reset-password -- you@example.com
+```
+
+Add `--clear-2fa` if the authenticator is lost as well. It signs the account out everywhere,
+re-enables it if it was disabled, and records the reset in the audit log. Run it without an email
+to list the administrators. For our hosted vault, run it from the MunkiVault folder with
+`docker compose -f docker-compose.cloud.yml -p munkivault-cloud --env-file .env.cloud exec app npm run reset-password -- you@example.com`.
+Too many wrong passwords also blocks sign-in for 15 minutes; restarting the app clears that.
+
 ## Running with npm (development)
 
 Requires Node 22 and PostgreSQL 14 or newer.
