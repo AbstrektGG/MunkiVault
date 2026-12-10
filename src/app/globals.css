@@ -615,3 +615,16 @@ input[type="file"]::file-selector-button { font: inherit; border: 1px solid var(
 .viewer-table table { font-size: 12.5px; background: var(--mv-surface); }
 .viewer-table th { position: sticky; top: 0; background: var(--mv-surface-2); }
 @media (max-width: 640px) { .viewer-head { flex-wrap: wrap; } }
+
+/* API keys */
+.badge-danger { background: var(--mv-danger-soft); color: var(--mv-danger); }
+fieldset.plain { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+fieldset.plain legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; padding: 0; }
+.check.block { display: flex; align-items: flex-start; gap: 8px; }
+.org-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; padding: 4px 0 0 24px; }
+.new-key .token { padding: 6px 8px; border-radius: var(--mv-radius-sm); background: var(--mv-surface); border: 1px solid var(--mv-border); word-break: break-all; }
+pre.example { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--mv-radius-md); background: var(--mv-surface-2); border: 1px solid var(--mv-border); overflow-x: auto; white-space: pre; }
+.api-docs h3 { margin: 18px 0 2px; font-size: 14px; }
+.api-docs table { margin: 10px 0; }
+.api-docs td { vertical-align: top; }
+.api-docs td:nth-child(1), .api-docs td:nth-child(2) { width: 1%; white-space: nowrap; padding-right: 18px; }
