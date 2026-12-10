@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { RotateCcw } from "lucide-react";
 import { restoreAction } from "@/app/actions";
 import { has, requireOrg } from "@/lib/access";
-import { diffLines, type DiffLine } from "@/lib/diff";
+import { diffLines, fold } from "@/lib/diff";
 import { ENTITIES, defFor, isKind, optionLabel, type FieldDef } from "@/lib/entities";
 import { fmtDateTime } from "@/lib/format";
 import { getEntry, listEntries, listRevisions } from "@/lib/store";
@@ -13,18 +13,6 @@ import { listFolders, pathTo } from "@/lib/folders";
 
 type Snapshot = Record<string, unknown>;
 
-// Keeps two lines of context around each change and folds the rest.
-function fold(lines: DiffLine[]): (DiffLine | { op: "gap"; text: string })[] {
-  const keep = lines.map((l, i) => l.op !== "same" || lines.slice(Math.max(0, i - 2), i + 3).some((n) => n.op !== "same"));
-  const out: (DiffLine | { op: "gap"; text: string })[] = [];
-  let skipped = 0;
-  lines.forEach((l, i) => {
-    if (keep[i]) { if (skipped) out.push({ op: "gap", text: `${skipped} unchanged line${skipped === 1 ? "" : "s"}` }); skipped = 0; out.push(l); }
-    else skipped++;
-  });
-  if (skipped) out.push({ op: "gap", text: `${skipped} unchanged line${skipped === 1 ? "" : "s"}` });
-  return out;
-}
 
 export default async function HistoryPage({ params }: { params: Promise<{ orgId: string; kind: string; id: string }> }) {
   const { orgId, kind, id } = await params;

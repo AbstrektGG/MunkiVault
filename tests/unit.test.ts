@@ -154,6 +154,7 @@ test("password health rules", async () => {
 
 // ---------- Keeper import ----------
 import { parseCsv, parseKeeper } from "../src/lib/keeper";
+import { parseDelimited, viewable } from "../src/lib/viewer";
 
 test("Keeper JSON: types, folders, one-time codes and leftover fields", () => {
   const out = parseKeeper("k.json", JSON.stringify({ records: [
@@ -185,4 +186,18 @@ test("Keeper CSV: quoted commas, quotes and line breaks", () => {
 test("Keeper import refuses files that are not exports", () => {
   assert.throws(() => parseKeeper("k.json", "{nope"), /not valid JSON/);
   assert.throws(() => parseKeeper("k.json", '{"something":1}'), /No records found/);
+});
+
+test("attachment viewer: types come from the bytes, script-capable files are refused", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+  assert.deepEqual(viewable("whatever.bin", png), { kind: "image", contentType: "image/png" });
+  assert.equal(viewable("a.pdf", new TextEncoder().encode("%PDF-1.7\n"))?.kind, "pdf");
+  assert.equal(viewable("notes.md", new TextEncoder().encode("# Hi"))?.kind, "markdown");
+  assert.equal(viewable("leases.csv", new TextEncoder().encode("a,b"))?.kind, "csv");
+  assert.equal(viewable("fw.conf", new TextEncoder().encode("set x"))?.kind, "text");
+  assert.equal(viewable("page.html", new TextEncoder().encode("<script>")), null);
+  assert.equal(viewable("logo.svg", new TextEncoder().encode("<svg/>")), null);
+  assert.equal(viewable("fake.png", new TextEncoder().encode("<svg onload=x/>")), null);
+  assert.equal(viewable("bin.txt", new Uint8Array([0x41, 0, 0x42])), null);
+  assert.deepEqual(parseDelimited('ip,host\n1,"PC, two"\r\n2,"say ""hi"""', ","), [["ip", "host"], ["1", "PC, two"], ["2", 'say "hi"']]);
 });

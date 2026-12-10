@@ -16,6 +16,8 @@ import { EntryIconButton } from "@/components/extras/EntryIconButton";
 import { iconChoice } from "@/lib/entry-icons";
 import { iconSpec } from "@/lib/icon-library";
 import { TagEditor } from "@/components/extras/TagEditor";
+import { EntryNotes } from "@/components/notes/EntryNotes";
+import { notesOf } from "@/lib/notes";
 import { RelatedItems } from "@/components/extras/RelatedItems";
 import { Attachments } from "@/components/extras/Attachments";
 import { attachmentsOf, isFavourite, recordView, relatedTo, tagSuggestions, tagsOf } from "@/lib/extras";
@@ -32,8 +34,9 @@ import { ExpiryBadge, fmtDate } from "@/components/server";
 const EXPIRY_FIELDS = ["notAfter", "expiresAt", "warrantyExpires"];
 const isHttpUrl = (v: string) => /^https?:\/\/\S+$/i.test(v);
 
-export default async function EntryDetail({ params }: { params: Promise<{ orgId: string; kind: string; id: string }> }) {
+export default async function EntryDetail({ params, searchParams }: { params: Promise<{ orgId: string; kind: string; id: string }>; searchParams: Promise<{ note?: string }> }) {
   const { orgId, kind, id } = await params;
+  const { note: initialNote } = await searchParams;
   if (!isKind(kind)) notFound();
   const { perms, user } = await requireOrg(orgId);
   const entry = await getEntry(kind, orgId, id);
@@ -50,10 +53,10 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
     ? await Promise.all([linkedCredentials(id), linkedEntries("certificates", orgId, id)])
     : [[], []];
   const usedBy = kind === "credentials" ? await devicesUsing(id) : [];
-  const [tags, suggestions, fav, related, files] = await Promise.all([
-    tagsOf(kind, id), tagSuggestions([orgId]), isFavourite(user.id, kind, id), relatedTo(kind, id), attachmentsOf(kind, id),
+  const [tags, suggestions, fav, related, files, notes] = await Promise.all([
+    tagsOf(kind, id), tagSuggestions([orgId]), isFavourite(user.id, kind, id), relatedTo(kind, id), attachmentsOf(kind, id), notesOf(kind, id),
   ]);
-  const uploaderIds = [...new Set(files.map((f) => f.uploadedBy).filter((x): x is string => Boolean(x)))];
+  const uploaderIds = [...new Set([...files.map((f) => f.uploadedBy), ...notes.map((n) => n.updatedBy)].filter((x): x is string => Boolean(x)))];
   const uploaders = uploaderIds.length ? await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, uploaderIds)) : [];
   await recordView(user.id, orgId, kind, id);
   const customIcon = await iconChoice(kind, id);
@@ -119,6 +122,9 @@ export default async function EntryDetail({ params }: { params: Promise<{ orgId:
           {entry.content ? <Markdown source={String(entry.content)} /> : <p className="muted">This document is empty.</p>}
         </section>
       ) : null}
+
+      <EntryNotes orgId={orgId} kind={kind} entityId={id} initial={initialNote} canEdit={canEdit} canDelete={has(perms, "delete")}
+        notes={notes.map((n) => ({ id: n.id, title: n.title, content: n.content, version: n.version, updatedAt: n.updatedAt.toISOString(), updatedBy: uploaders.find((u) => u.id === n.updatedBy)?.name ?? null }))} />
 
       {kind === "assets" ? (
         <section className="card">

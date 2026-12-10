@@ -376,3 +376,36 @@ export const integrationLinks = pgTable("integration_links", {
   entityId: uuid("entity_id").notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.source, t.externalId] }), index("integration_links_entity_idx").on(t.kind, t.entityId)]);
+
+// Keys for the REST API (/api/v1). Only a SHA-256 of the key is stored; the key is shown once when created.
+// A key acts as the person who created it, narrowed by its scopes and (optionally) a list of organizations.
+export const apiKeys = pgTable("api_keys", {
+  id: id(),
+  name: text("name").notNull(),
+  prefix: text("prefix").notNull(), // first characters, to recognise a key in lists and logs
+  hash: text("hash").notNull().unique(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  scopes: jsonb("scopes").notNull().$type<string[]>(), // read | secrets | write
+  orgIds: jsonb("org_ids").$type<string[] | null>(), // null: every organization the person can access
+  expiresAt: ts("expires_at"),
+  lastUsedAt: ts("last_used_at"),
+  lastUsedIp: text("last_used_ip"),
+  revokedAt: ts("revoked_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+// Markdown pages kept inside an entry (for example "IP table", "DHCP ranges", "Installed applications").
+// Each save is a version in `revisions` with entity type "notes".
+export const entryNotes = pgTable("entry_notes", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  title: text("title").notNull(),
+  content: text("content").notNull().default(""),
+  position: integer("position").notNull().default(0),
+  version: integer("version").notNull().default(1),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [index("entry_notes_entity_idx").on(t.kind, t.entityId), index("entry_notes_org_idx").on(t.orgId)]);

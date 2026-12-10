@@ -33,7 +33,8 @@ single sign-on.
 | Dashboard | Counts, then the five nearest expiries, favourites, recently used entries, your open checklists and changes needing attention. Each list stops at five with View all for the rest |
 | Entry icons | Click an entry's icon (or right-click, Change icon) to pick from about 130 icons and a colour, or upload your own PNG, JPEG, WebP or GIF (up to 100 KB, shared with everyone). Use default puts the type's icon back |
 | Related items | Link any entry to any other in the same organization, with an optional note; shown on both |
-| Files | Attach files to any entry (up to 25 MB each), encrypted on disk with a key derived from MUNKIVAULT_MASTER_KEY. Files marked "contains secrets" need Use secrets to download; every download is audited; files always download, never open in the browser |
+| Notes | Any number of Markdown pages inside an entry, shown as tabs: for a server, say, an IP table, DHCP ranges and installed applications. Starter templates for common pages, reorder, copy, download as `.md`, open full width, search, and full version history with diffs and restore. Needs Create and edit to change; anyone who can view the entry can read them |
+| Files | Attach files to any entry (up to 25 MB each), encrypted on disk with a key derived from MUNKIVAULT_MASTER_KEY. View images, PDFs, Markdown, CSV (as a table) and text files (configs, logs, scripts) right inside the entry, stepping through them with the arrow keys. The type is worked out from the file's content, not its name, and HTML, SVG and other files that could run script are never displayed, only downloaded. Files marked "contains secrets" need Use secrets to view or download; every view and download is audited |
 | Two-factor sign-in | Authenticator-app codes for local passwords, with ten one-time recovery codes, replay protection and an admin reset. Make it compulsory under Settings, Security |
 | Checklists | Reusable templates for repeatable work (new starters, patching, firewall changes). Start one for an organization, assign it with a due date and a related system, tick steps (recorded with who and when), comment, add one-off steps, complete when every step is done |
 | Change register | Changes per organization with a CHG number, category (standard, normal, emergency), risk, affected systems, schedule, plan, rollback and outcome. Submit, approve or reject (needs Manage access, never your own change), start, complete, fail or roll back. Editing an approved plan sends it back for approval; standard changes are pre-approved. Every step is on the change's timeline |
@@ -45,7 +46,7 @@ single sign-on.
 | Entra ID app registrations | One connection per tenant (Settings, Integrations). Daily, MunkiVault reads app registrations with Microsoft Graph and keeps an Azure service principal entry for each one that has a client secret or certificate, with the next expiry date and a table of every credential, so they appear on Expirations, the dashboard and the daily summary. Re-syncs update the same entries and keep your own notes and any secret value you stored |
 | Single sign-on | OpenID Connect (Microsoft Entra ID, Google Workspace, Okta, Keycloak, Authentik) alongside local accounts, set up and tested under Settings, Single sign-on |
 | Audit log | Sign-ins, reveals, changes, access changes and RDP downloads, with actor and IP |
-| Search | Across systems, credentials, certificates and documents you can access. Secrets are never searched |
+| Search | Across systems, credentials, certificates, documents and entry notes you can access. Secrets are never searched |
 
 ## Running with npm (development)
 
