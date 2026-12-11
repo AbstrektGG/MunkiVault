@@ -7,6 +7,7 @@ import { deleteIconImageAction, getEntryIconAction, listIconImagesAction, setEnt
 import { ICON_COLOURS, ICON_GROUPS, iconSpec, type IconChoice } from "@/lib/icon-library";
 import { EntryIcon } from "./icons";
 import { toast } from "./commands";
+import { withBase } from "@/lib/base-path";
 
 type Target = { orgId: string; kind: string; id: string; name: string; defaultKey: string };
 type Image = { id: string; name: string; author: string | null; canDelete: boolean };
@@ -49,7 +50,7 @@ export function IconPicker() {
   }
   async function upload(f: File) {
     const body = new FormData(); body.set("file", f); body.set("name", f.name);
-    const r = await fetch("/api/icons", { method: "POST", body });
+    const r = await fetch(withBase("/api/icons"), { method: "POST", body });
     const json = (await r.json().catch(() => ({}))) as { id?: string; name?: string; error?: string };
     if (!r.ok || !json.id) { toast(json.error ?? "Could not upload the image.", "error"); return; }
     setImages([{ id: json.id, name: json.name ?? f.name, author: "You", canDelete: true }, ...images]);

@@ -10,9 +10,19 @@
     "test": "tsx --test tests/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
+    "reset-password": "tsx src/db/reset-password.ts",
     "keygen": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\""
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
     "dompurify": "^3.5.0",
     "drizzle-orm": "^0.45.4",
     "jsqr": "^1.4.0",
@@ -35,7 +45,9 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/smtp-server": "^3.5.13",
     "drizzle-kit": "^0.31.11",
+    "smtp-server": "^3.21.8",
     "typescript": "^5.9.3"
   }
 }

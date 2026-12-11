@@ -13,6 +13,12 @@ import { linkedCredentials, setLinkedCredentials } from "./credentials";
 import { createNote, deleteNote, getNote, notesOf, updateNote, type Note } from "./notes";
 import { countEntries, createEntry, deleteEntry, getEntry, listEntries, parseForm, updateEntry, type Entry } from "./store";
 import type { Perm } from "./permissions";
+import { isLicensed, READ_ONLY_MESSAGE } from "./licence";
+
+const WRITES: Perm[] = ["edit", "delete", "manage"];
+async function writable() {
+  if (!(await isLicensed())) throw new ApiError(403, READ_ONLY_MESSAGE, "read_only");
+}
 
 export type ApiRequest = { method: string; path: string[]; query: URLSearchParams; body: unknown; origin: string };
 export type ApiResult = { status: number; body: unknown };
@@ -41,6 +47,7 @@ async function orgFor(c: ApiCaller, orgId: string, perm: Perm): Promise<Org> {
   if (!org || org.ownerId) throw missing;
   const perms = await permsFor(c.user, org);
   if (!perms.length) throw missing;
+  if (WRITES.includes(perm)) await writable();
   if (!perms.includes(perm)) throw new ApiError(403, `You do not have the "${perm}" permission in this organization.`, "forbidden");
   return org;
 }
@@ -241,7 +248,7 @@ async function entryRoutes(c: ApiCaller, r: ApiRequest, orgId: string, kindRaw: 
     await deleteEntry(kind, e, c.user.id);
     await audit(c.user, `${kind}.deleted`, { orgId: org.id, entityType: kind, entityId: e.id, detail: `${e.name}${tag(c)}` });
     revalidatePath("/", "layout");
-    return ok({ deleted: true, id: e.id });
+    return ok({ deleted: true, id: e.id, recycleBin: true });
   }
   throw new ApiError(405, "Use GET, PATCH or DELETE here.", "method_not_allowed");
 }
@@ -378,6 +385,7 @@ export async function handleApi(c: ApiCaller, r: ApiRequest): Promise<ApiResult>
         need(c, "write");
         if (c.key.orgIds) throw new ApiError(403, "A key limited to certain organizations cannot create organizations.", "forbidden");
         if (c.user.role !== "admin") throw new ApiError(403, "Only administrators can create organizations.", "forbidden");
+        await writable();
         const body = (r.body ?? {}) as Record<string, unknown>;
         const name = typeof body.name === "string" ? body.name.trim() : "";
         if (!name || name.length > 200) throw new ApiError(400, "name is required (up to 200 characters).", "invalid");

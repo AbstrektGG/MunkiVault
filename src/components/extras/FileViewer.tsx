@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, ExternalLink, X } from "lucide-react";
 import { parseDelimited, type ViewKind } from "@/lib/viewer";
 import { Markdown } from "../Markdown";
+import { withBase } from "@/lib/base-path";
 
 export type ViewFile = { id: string; filename: string };
 type Loaded = { kind: ViewKind; url?: string; text?: string };
@@ -26,7 +27,7 @@ export function FileViewer({ files, index, onIndex, onClose }: {
     let gone = false;
     setLoaded(null); setError(""); setRaw(false);
     (async () => {
-      const r = await fetch(`/api/attachments/${file.id}?view=1`);
+      const r = await fetch(withBase(`/api/attachments/${file.id}?view=1`));
       if (!r.ok) { if (!gone) setError((await r.text()) || "Could not open the file."); return; }
       const kind = (r.headers.get("X-View-Kind") ?? "text") as ViewKind;
       if (kind === "image" || kind === "pdf") {
@@ -76,7 +77,7 @@ export function FileViewer({ files, index, onIndex, onClose }: {
                 <button type="button" className="btn btn-sm" onClick={() => setRaw((v) => !v)}>{raw ? "Formatted" : "Raw"}</button>
               ) : null}
               {loaded?.url ? <a className="btn btn-sm" href={loaded.url} target="_blank" rel="noopener"><ExternalLink size={14} />New tab</a> : null}
-              <a className="btn btn-sm" href={`/api/attachments/${file.id}`} download><Download size={14} />Download</a>
+              <a className="btn btn-sm" href={withBase(`/api/attachments/${file.id}`)} download><Download size={14} />Download</a>
               <button type="button" className="btn btn-ghost btn-icon" aria-label="Close" onClick={() => dialog.current?.close()}><X size={16} /></button>
             </div>
           </div>

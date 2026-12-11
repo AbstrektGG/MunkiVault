@@ -1,17 +1,28 @@
 import Link from "next/link";
+import { BackLink } from "./BackLink";
 import type { ReactNode } from "react";
 import { daysUntil, expiryLabel, fmtDate, fmtDateTime, urgency } from "@/lib/format";
 
-export function PageHead({ title, crumbs, children }: { title: ReactNode; crumbs?: [string, string][]; children?: ReactNode }) {
+// The suite page header: an eyebrow naming the area (or the breadcrumbs, which take its place), the
+// title, and an optional sentence saying what the page covers.
+export function PageHead({ title, eyebrow, sub, crumbs, back, children }: {
+  title: ReactNode; eyebrow?: string; sub?: ReactNode; crumbs?: [string, string][];
+  /** The "Back to ..." link above the title: [label, href]. Defaults to the last breadcrumb; null for none. */
+  back?: [string, string] | null;
+  children?: ReactNode;
+}) {
+  const up = back === undefined ? crumbs?.at(-1) : back;
   return (
     <div className="page-head">
       <div>
+        {up ? <BackLink label={up[0]} href={up[1]} /> : null}
         {crumbs?.length ? (
           <div className="crumbs">
             {crumbs.map(([label, href], i) => <span key={href}>{i ? " / " : ""}<Link href={href}>{label}</Link></span>)}
           </div>
-        ) : null}
+        ) : eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}
         <h1>{title}</h1>
+        {sub ? <p className="page-sub">{sub}</p> : null}
       </div>
       {children ? <div className="actions">{children}</div> : null}
     </div>

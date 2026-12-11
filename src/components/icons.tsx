@@ -5,6 +5,7 @@ import {
   BellRing, CreditCard, Contact, FileKey, Fingerprint, KeySquare, Landmark, Mail, ShieldCheck, SquareAsterisk, SquareTerminal, Ticket, Database,
   type LucideIcon,
 } from "lucide-react";
+import { withBase } from "@/lib/base-path";
 
 const FOLDER: Record<string, LucideIcon> = {
   folder: Folder, site: MapPin, servers: Server, virtual: Boxes, network: Network, firewall: BrickWall,
@@ -34,7 +35,7 @@ export function EntryIcon({ icon: spec, size = 16 }: { icon: string; size?: numb
   // Custom icons: an uploaded image, or a library icon and/or a colour (see iconSpec).
   if (spec.startsWith("img:")) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={`/api/icons/${spec.slice(4)}`} width={size} height={size} alt="" className="ico ico-img" />;
+    return <img src={withBase(`/api/icons/${spec.slice(4)}`)} width={size} height={size} alt="" className="ico ico-img" />;
   }
   const [icon, colour] = spec.split("|");
   if (icon.startsWith("lib:") || colour) {

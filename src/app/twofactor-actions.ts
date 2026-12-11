@@ -10,6 +10,7 @@ import { audit } from "@/lib/access";
 import { decryptSecret, encryptSecret, randomToken, sha256, verifyPassword } from "@/lib/crypto";
 import { newRecoveryCodes, newSecret, useRecoveryCode, verifyTotp } from "@/lib/twofactor";
 import type { FormState } from "./actions";
+import { COOKIE_PATH } from "@/lib/base-path";
 
 export type SetupState = { error?: string; recovery?: string[] } | null;
 
@@ -70,7 +71,7 @@ export async function startChallenge(userId: string) {
   const token = randomToken();
   await db.delete(loginChallenges).where(lt(loginChallenges.expiresAt, new Date()));
   await db.insert(loginChallenges).values({ id: sha256(token), userId, expiresAt: new Date(Date.now() + 5 * 60_000) });
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: secureCookies(), path: "/", maxAge: 300 });
+  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: secureCookies(), path: COOKIE_PATH, maxAge: 300 });
 }
 
 export async function pendingChallenge() {
@@ -107,7 +108,7 @@ export async function verifyChallengeAction(_prev: FormState, form: FormData): P
   }
   clearLoginFailures(key);
   await db.delete(loginChallenges).where(eq(loginChallenges.id, challenge.id));
-  (await cookies()).delete(COOKIE);
+  (await cookies()).delete({ name: COOKIE, path: COOKIE_PATH });
   await createSession(user.id);
   await audit(user, "login", { detail: `Password and ${via}` });
   redirect("/");
@@ -116,7 +117,7 @@ export async function verifyChallengeAction(_prev: FormState, form: FormData): P
 export async function cancelChallengeAction() {
   const c = await pendingChallenge();
   if (c) await db.delete(loginChallenges).where(eq(loginChallenges.id, c.id));
-  (await cookies()).delete(COOKIE);
+  (await cookies()).delete({ name: COOKIE, path: COOKIE_PATH });
   redirect("/login");
 }
 

@@ -1,0 +1,65 @@
+# Our hosted MunkiVault: one real install with live data, for our own internal MunkiWho tenant only.
+# Private: reached only through the MunkiSee server at app.munkiwho.com/munkivault/, for the tenants
+# on MUNKIVAULT_CLOUD_TENANTS, while signed in (MunkiSee: api/src/services/vaultGate.js).
+#
+#   First time:  ./scripts/cloud-setup.sh
+#   Update:      docker compose -f docker-compose.cloud.yml -p munkivault-cloud --env-file .env.cloud up -d --build
+#   Backup:      MUNKIVAULT_COMPOSE="docker compose -f docker-compose.cloud.yml -p munkivault-cloud --env-file .env.cloud" ./scripts/backup.sh
+#
+# A separate project from the demo and from any customer install, with its own database. Unlike the
+# demo it is a normal install: nothing is wiped, it licenses with a MunkiWho key, and it keeps its
+# own sign-in (the first visit creates the administrator).
+#
+# No port is published. The app joins munkisee-edge, the private network the MunkiSee app server is
+# already on, as "munkivault-cloud", and only answers requests carrying MUNKIVAULT_GATE_SECRET
+# (src/middleware.ts), which only the MunkiSee server holds.
+#
+# KEEP .env.cloud SAFE: without its MUNKIVAULT_MASTER_KEY no backup can be read.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: munki
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/cloud-setup.sh first}
+      POSTGRES_DB: munkivault
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30"]
+    volumes:
+      - munkivault-cloud-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U munki -d munkivault"]
+      interval: 5s
+      retries: 20
+    mem_limit: 192m
+
+  app:
+    build:
+      context: .
+      args:
+        MUNKIVAULT_BASE_PATH: /munkivault
+    image: munkivault-cloud:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env.cloud
+    environment:
+      DATABASE_URL: postgres://munki:${POSTGRES_PASSWORD}@db:5432/munkivault
+      MUNKIVAULT_DATA_DIR: /app/data
+      APP_URL: https://app.munkiwho.com/munkivault
+      NODE_OPTIONS: --max-old-space-size=256
+    volumes:
+      - munkivault-cloud-data:/app/data
+    networks:
+      default: {}
+      munkisee-edge:
+        aliases: [munkivault-cloud]
+    mem_limit: 384m
+
+volumes:
+  munkivault-cloud-db:
+  munkivault-cloud-data:
+
+networks:
+  munkisee-edge:
+    external: true

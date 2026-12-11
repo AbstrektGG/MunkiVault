@@ -201,3 +201,20 @@ test("attachment viewer: types come from the bytes, script-capable files are ref
   assert.equal(viewable("bin.txt", new Uint8Array([0x41, 0, 0x42])), null);
   assert.deepEqual(parseDelimited('ip,host\n1,"PC, two"\r\n2,"say ""hi"""', ","), [["ip", "host"], ["1", "PC, two"], ["2", 'say "hi"']]);
 });
+
+test("minimum length for weak passwords follows the setting", async () => {
+  const { checkPassword } = await import("../src/lib/password-health");
+  assert.equal(checkPassword("Xq7#mP2!kL").weak, false);
+  assert.equal(checkPassword("Xq7#mP2!kL", 14).weak, true);
+  assert.match(checkPassword("Xq7#mP2!kL", 14).reason!, /Only 10 characters/);
+});
+
+test("script file names: safe title plus the language's extension", async () => {
+  const { scriptFileName, languageLabel } = await import("../src/lib/scripts");
+  assert.equal(scriptFileName("Unlock AD user", "powershell"), "Unlock-AD-user.ps1");
+  assert.equal(scriptFileName("Backup: nightly/../rsync", "bash"), "Backup-nightly..rsync.sh");
+  assert.equal(scriptFileName("***", "python"), "script.py");
+  assert.equal(scriptFileName("Notes", "other"), "Notes.txt");
+  assert.equal(languageLabel("cmd"), "Batch / CMD");
+  assert.equal(languageLabel(undefined), "Other");
+});

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { DownloadButton } from "@/components/DownloadButton";
+import { scriptFileName } from "@/lib/scripts";
 import { notFound } from "next/navigation";
 import { eq, inArray } from "drizzle-orm";
 import { ExternalLink, History, Link2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -6,10 +8,10 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { deleteEntryAction, entryInfoAction } from "@/app/actions";
 import { has, requireOrg } from "@/lib/access";
-import { ENTITIES, defFor, isKind, optionLabel, type FieldDef } from "@/lib/entities";
+import { ENTITIES, defFor, isKind, optionLabel, type FieldDef, canLinkCredentials } from "@/lib/entities";
 import { fmtDateTime } from "@/lib/format";
 import { getEntry, linkedEntries } from "@/lib/store";
-import { devicesUsing, linkedCredentials } from "@/lib/credentials";
+import { devicesUsing, itemLinkedCredentials, itemsUsing, linkedCredentials } from "@/lib/credentials";
 import { EntryActions } from "@/components/EntryActions";
 import { FavouriteButton } from "@/components/extras/FavouriteButton";
 import { EntryIconButton } from "@/components/extras/EntryIconButton";
@@ -52,7 +54,9 @@ export default async function EntryDetail({ params, searchParams }: { params: Pr
   const [creds, certs] = kind === "assets"
     ? await Promise.all([linkedCredentials(id), linkedEntries("certificates", orgId, id)])
     : [[], []];
-  const usedBy = kind === "credentials" ? await devicesUsing(id) : [];
+  const linksCredentials = kind === "items" && canLinkCredentials(kind, entry.type as string | null);
+  const itemCreds = linksCredentials ? await itemLinkedCredentials(id) : [];
+  const [usedBy, usedByItems] = kind === "credentials" ? await Promise.all([devicesUsing(id), itemsUsing(id)]) : [[], []];
   const [tags, suggestions, fav, related, files, notes] = await Promise.all([
     tagsOf(kind, id), tagSuggestions([orgId]), isFavourite(user.id, kind, id), relatedTo(kind, id), attachmentsOf(kind, id), notesOf(kind, id),
   ]);
@@ -69,7 +73,16 @@ export default async function EntryDetail({ params, searchParams }: { params: Pr
     if (f.kind === "secret") return v ? <SecretReveal orgId={orgId} id={id} kind={kind} field={f.name} canReveal={canReveal} multiline={f.multiline} /> : null;
     if (v === null || v === "") return null;
     if (f.kind === "markdown") return <Markdown source={String(v)} />;
-    if (f.kind === "code") return <div className="code-block"><pre>{String(v)}</pre><CopyButton value={String(v)} /></div>;
+    if (f.kind === "code") {
+      return (
+        <div className="code-block"><pre>{String(v)}</pre>
+          <span className="row" style={{ gap: 6 }}>
+            <CopyButton value={String(v)} />
+            {kind === "items" && entry!.type === "script" ? <DownloadButton text={String(v)} fileName={scriptFileName(entry!.name, entry!.language as string | null)} /> : null}
+          </span>
+        </div>
+      );
+    }
     if (f.copy && f.kind === "textarea") return <div className="code-block"><pre>{String(v)}</pre><CopyButton value={String(v)} /></div>;
     if (f.copy) return <span className="row"><span className={f.mono ? "mono" : undefined}>{v}</span><CopyButton value={String(v)} /></span>;
     if (f.kind === "asset") return linkedAsset ? <Link href={`/orgs/${orgId}/assets/${linkedAsset.id}`}>{linkedAsset.name}</Link> : null;
@@ -80,7 +93,9 @@ export default async function EntryDetail({ params, searchParams }: { params: Pr
     return <span className={f.mono ? "mono" : undefined}>{v}</span>;
   }
 
-  const body = def.fields.slice(1).filter((f) => !(kind === "documents" && f.name === "content") && f.name !== "credentialSource" && f.name !== "userVaultKey")
+  const body = def.fields.slice(1).filter((f) => !(kind === "documents" && f.name === "content") && f.name !== "credentialSource" && f.name !== "userVaultKey"
+    // A system's own username and password are shown in its Credentials card.
+    && !(kind === "assets" && (f.name === "username" || f.name === "password")))
     .map((f) => ({ f, node: value(f) })).filter((x) => x.node !== null);
 
   return (
@@ -96,7 +111,7 @@ export default async function EntryDetail({ params, searchParams }: { params: Pr
           {canEdit ? <Link href={`${base}/edit`} className="btn"><Pencil size={14} />Edit</Link> : null}
           <Link href={`${base}/history`} className="btn"><History size={14} />History</Link>
           {has(perms, "delete") ? (
-            <ConfirmButton action={deleteEntryAction.bind(null, kind, orgId, id)} question={`Delete "${entry.name}"? This cannot be undone from the app.`}>
+            <ConfirmButton action={deleteEntryAction.bind(null, kind, orgId, id)} question={`Move "${entry.name}" to the recycle bin? It can be restored from there.`}>
               <Trash2 size={14} />Delete
             </ConfirmButton>
           ) : null}
@@ -144,6 +159,14 @@ export default async function EntryDetail({ params, searchParams }: { params: Pr
                 {info && !("error" in info) && info.credentialName ? "You have a matching credential in your vault." : <>You do not have one yet. <Link href={`/vault/new-credential?name=${encodeURIComponent(String(entry.userVaultKey))}`}>Add it to your vault</Link>.</>}
               </p>
             </div>
+          ) : source === "custom" ? (
+            <table><tbody>
+              <tr>
+                <td className="primary"><span className="with-icon"><EntryIcon icon="credential" />Stored on this system</span></td>
+                <td className="mono">{entry.username ? <span className="row">{String(entry.username)}<CopyButton value={String(entry.username)} /></span> : null}</td>
+                <td>{entry.password ? <SecretReveal orgId={orgId} id={id} kind="assets" field="password" canReveal={canReveal} /> : <span className="muted">No password</span>}</td>
+              </tr>
+            </tbody></table>
           ) : source === "linked" && creds.length ? (
             <table><tbody>
               {creds.map((c, i) => (
@@ -156,6 +179,32 @@ export default async function EntryDetail({ params, searchParams }: { params: Pr
               ))}
             </tbody></table>
           ) : <div className="card-body muted">No credential is set for this device.{canEdit ? " Use Link or change to pick one." : ""}</div>}
+        </section>
+      ) : null}
+
+      {linksCredentials ? (
+        <section className="card">
+          <div className="card-head">
+            <h2>Linked credentials</h2>
+            {canEdit ? (
+              <div className="row">
+                <Link className="btn btn-sm" href={`${base}/edit#credentials`}><Link2 size={14} />Link or change</Link>
+                <Link className="btn btn-sm" href={`/orgs/${orgId}/credentials/new?linkTo=${id}${entry.folderId ? `&folder=${entry.folderId}` : ""}`}><Plus size={14} />New credential</Link>
+              </div>
+            ) : null}
+          </div>
+          {itemCreds.length ? (
+            <table><tbody>
+              {itemCreds.map((c, i) => (
+                <tr key={c.id}>
+                  <td className="primary"><Link href={`/orgs/${orgId}/credentials/${c.id}`} className="with-icon"><EntryIcon icon="credential" />{c.name}</Link></td>
+                  <td>{i === 0 ? <span className="badge badge-accent">Default</span> : null}</td>
+                  <td className="mono">{c.username ? <span className="row">{c.username}<CopyButton value={c.username} /></span> : ""}</td>
+                  <td>{c.password ? <SecretReveal orgId={orgId} id={c.id} field="password" canReveal={canReveal} /> : null}</td>
+                </tr>
+              ))}
+            </tbody></table>
+          ) : <div className="card-body muted">No credentials linked.{canEdit ? " Use Link or change to pick one, or New credential to add one." : ""}</div>}
         </section>
       ) : null}
 
@@ -181,8 +230,8 @@ export default async function EntryDetail({ params, searchParams }: { params: Pr
 
       {kind === "credentials" ? (
         <section className="card">
-          <div className="card-head"><h2>Used by</h2><span className="muted small">Link credentials from a device&apos;s properties</span></div>
-          {usedBy.length ? (
+          <div className="card-head"><h2>Used by</h2><span className="muted small">Link credentials from a system&apos;s or Web login&apos;s properties</span></div>
+          {usedBy.length || usedByItems.length ? (
             <table><tbody>
               {usedBy.map((d) => (
                 <tr key={d.id}>
@@ -190,8 +239,14 @@ export default async function EntryDetail({ params, searchParams }: { params: Pr
                   <td className="mono">{d.hostname ?? ""}</td>
                 </tr>
               ))}
+              {usedByItems.map((d) => (
+                <tr key={d.id}>
+                  <td className="primary"><Link href={`/orgs/${orgId}/items/${d.id}`} className="with-icon"><EntryIcon icon={`item:${d.type}`} />{d.name}</Link></td>
+                  <td className="mono">{typeof d.data?.url === "string" ? d.data.url : ""}</td>
+                </tr>
+              ))}
             </tbody></table>
-          ) : <div className="card-body muted">No devices use this credential.</div>}
+          ) : <div className="card-body muted">Nothing uses this credential yet.</div>}
         </section>
       ) : null}
 

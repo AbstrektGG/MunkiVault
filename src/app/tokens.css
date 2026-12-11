@@ -1,122 +1,160 @@
 /*
- * MunkiVault design tokens.
- * Every colour, radius, font and shadow in the app is read from the variables below, so this is
- * the only file to edit when applying the MunkiVault design system values.
+ * MunkiVault design tokens, set to the Munki suite design system.
+ *
+ * The values are the same palette MunkiSee's dashboard and MunkiWho read from their own index.css
+ * (see MunkiSee docs/Design System.html), written here as hex because this app is plain CSS rather
+ * than Tailwind. Every colour, radius, font and shadow in the app is read from the variables below,
+ * so this is the only file to edit when the suite palette moves.
+ *
+ * The suite splits its green in two, and so does this file:
+ *   --mv-accent-fill   the brand green as a FILL: primary buttons, switches, meters, the focus ring.
+ *                      Text on it is the near-black green in --mv-accent-contrast.
+ *   --mv-accent        the same hue taken dark enough to be TEXT on a light surface: links, active
+ *                      nav, eyebrows, icons. The fill green fails contrast as small type.
+ * In the dark theme the fill already passes as text, so the two sit one step apart.
+ *
+ * Green is the brand, amber means "look at this", red means something failed or is about to be
+ * destroyed.
  */
 :root {
-  --mv-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mv-font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --mv-font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mv-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
-  --mv-bg: #f5f6f4;
+  --mv-bg: #f5f8f2;
   --mv-surface: #ffffff;
-  --mv-surface-2: #eef0ec;
-  --mv-border: #dcdfd8;
-  --mv-border-strong: #b9beb3;
-  --mv-text: #171a16;
-  --mv-text-muted: #5b6257;
+  --mv-surface-2: #e9f2e3;
+  --mv-sidebar: #fafcf7;
+  --mv-border: #dbe6d5;
+  --mv-border-strong: #c4d7bc;
+  --mv-text: #141f18;
+  --mv-text-muted: #657268;
+  --mv-text-faint: #909d93;
 
-  /* Accent taken from the logo's teal */
-  --mv-accent: #0f5161;
-  --mv-accent-hover: #0a3e4b;
-  --mv-accent-contrast: #ffffff;
-  --mv-accent-soft: #ddecef;
+  --mv-accent: #2f7a52;
+  --mv-accent-hover: #276644;
+  --mv-accent-fill: #4db37c;
+  --mv-accent-fill-hover: #3fa36d;
+  --mv-accent-contrast: #08261b;
+  --mv-accent-soft: #eaf6ef;
   --mv-logo-ink: #0f5161;
   --mv-logo-paper: #ffffff;
 
-  --mv-danger: #b3261e;
-  --mv-danger-soft: #fbe6e4;
-  --mv-warning: #8a5a00;
-  --mv-warning-soft: #fbeed3;
-  --mv-success: #1f6b4f;
-  --mv-success-soft: #e0efe8;
+  --mv-danger: #c0392f;
+  --mv-danger-fill: #d75050;
+  --mv-danger-soft: #fbeaea;
+  --mv-warning: #9a5b04;
+  --mv-warning-fill: #f59e0b;
+  --mv-warning-soft: #f6ede0;
+  --mv-success: #2f7a52;
+  --mv-success-fill: #4db37c;
+  --mv-success-soft: #eaf6ef;
 
-  --mv-icon-folder: #b7791f;
+  --mv-icon-folder: #b87614;
   --mv-icon-system: #2f6690;
-  --mv-icon-key: #8a5a00;
-  --mv-icon-cert: #1f6b4f;
-  --mv-icon-doc: #5b6257;
+  --mv-icon-key: #9a5b04;
+  --mv-icon-cert: #2f7a52;
+  --mv-icon-doc: #657268;
   --mv-icon-otp: #7a4fa0;
-  --mv-icon-org: #5b6257;
+  --mv-icon-org: #657268;
 
-  --mv-sidebar-width: 220px;
-  --mv-sidebar-collapsed: 60px;
+  --mv-sidebar-width: 238px;
+  --mv-sidebar-collapsed: 64px;
 
-  --mv-radius-sm: 4px;
-  --mv-radius-md: 7px;
-  --mv-radius-lg: 10px;
-  --mv-shadow: 0 1px 2px rgba(20, 24, 18, 0.06), 0 8px 24px rgba(20, 24, 18, 0.06);
-  --mv-focus: 0 0 0 3px rgba(15, 81, 97, 0.35);
+  /* --radius, --radius-control and --radius-dialog in the suite. */
+  --mv-radius-sm: 6px;
+  --mv-radius-md: 9px;
+  --mv-radius-lg: 13px;
+  --mv-radius-dialog: 16px;
+  --mv-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --mv-shadow: 0 16px 38px rgba(32, 64, 37, 0.08);
+  --mv-focus: 0 0 0 3px rgba(77, 179, 124, 0.4);
 }
 
 /* Dark theme: when chosen explicitly, or when the system prefers dark and light was not chosen. */
 :root[data-theme="dark"] {
-    --mv-bg: #121411;
-    --mv-surface: #1a1d19;
-    --mv-surface-2: #232721;
-    --mv-border: #2f342c;
-    --mv-border-strong: #4a5145;
-    --mv-text: #eceee9;
-    --mv-text-muted: #a2a99c;
+    --mv-bg: #0b0d0f;
+    --mv-surface: #16191d;
+    --mv-surface-2: #21262b;
+    --mv-sidebar: #111417;
+    --mv-border: #2b3036;
+    --mv-border-strong: #3d454d;
+    --mv-text: #f3f5f7;
+    --mv-text-muted: #9ba4ab;
+    --mv-text-faint: #6b737b;
 
-    --mv-accent: #63bccf;
-    --mv-accent-hover: #86cddc;
-    --mv-accent-contrast: #082b33;
-    --mv-accent-soft: #15323a;
-    --mv-logo-ink: #63bccf;
-    --mv-logo-paper: #e8f3f5;
+    --mv-accent: #65cd94;
+    --mv-accent-hover: #86d9ab;
+    --mv-accent-fill: #65cd94;
+    --mv-accent-fill-hover: #7fd6a6;
+    --mv-accent-contrast: #07170c;
+    --mv-accent-soft: #20312d;
+    --mv-logo-ink: #f3f5f7;
+    --mv-logo-paper: #16191d;
 
-    --mv-danger: #f28b82;
-    --mv-danger-soft: #3b1d1b;
-    --mv-warning: #f2c261;
-    --mv-warning-soft: #3a2e12;
-    --mv-success: #5fc39a;
-    --mv-success-soft: #1b3329;
+    --mv-danger: #ff7073;
+    --mv-danger-fill: #ff7073;
+    --mv-danger-soft: #3a2224;
+    --mv-warning: #f4bb57;
+    --mv-warning-fill: #f4bb57;
+    --mv-warning-soft: #332e24;
+    --mv-success: #65cd94;
+    --mv-success-fill: #65cd94;
+    --mv-success-soft: #20312d;
 
-    --mv-icon-folder: #e3b55b;
+    --mv-icon-folder: #f4bb57;
     --mv-icon-system: #7fb2dc;
-    --mv-icon-key: #f2c261;
-    --mv-icon-cert: #5fc39a;
-    --mv-icon-doc: #a2a99c;
+    --mv-icon-key: #f4bb57;
+    --mv-icon-cert: #65cd94;
+    --mv-icon-doc: #9ba4ab;
     --mv-icon-otp: #c4a3e6;
-    --mv-icon-org: #a2a99c;
+    --mv-icon-org: #9ba4ab;
 
-    --mv-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --mv-focus: 0 0 0 3px rgba(99, 188, 207, 0.4);
+    --mv-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3);
+    --mv-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
+    --mv-focus: 0 0 0 3px rgba(101, 205, 148, 0.4);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --mv-bg: #121411;
-    --mv-surface: #1a1d19;
-    --mv-surface-2: #232721;
-    --mv-border: #2f342c;
-    --mv-border-strong: #4a5145;
-    --mv-text: #eceee9;
-    --mv-text-muted: #a2a99c;
+    --mv-bg: #0b0d0f;
+    --mv-surface: #16191d;
+    --mv-surface-2: #21262b;
+    --mv-sidebar: #111417;
+    --mv-border: #2b3036;
+    --mv-border-strong: #3d454d;
+    --mv-text: #f3f5f7;
+    --mv-text-muted: #9ba4ab;
+    --mv-text-faint: #6b737b;
 
-    --mv-accent: #63bccf;
-    --mv-accent-hover: #86cddc;
-    --mv-accent-contrast: #082b33;
-    --mv-accent-soft: #15323a;
-    --mv-logo-ink: #63bccf;
-    --mv-logo-paper: #e8f3f5;
+    --mv-accent: #65cd94;
+    --mv-accent-hover: #86d9ab;
+    --mv-accent-fill: #65cd94;
+    --mv-accent-fill-hover: #7fd6a6;
+    --mv-accent-contrast: #07170c;
+    --mv-accent-soft: #20312d;
+    --mv-logo-ink: #f3f5f7;
+    --mv-logo-paper: #16191d;
 
-    --mv-danger: #f28b82;
-    --mv-danger-soft: #3b1d1b;
-    --mv-warning: #f2c261;
-    --mv-warning-soft: #3a2e12;
-    --mv-success: #5fc39a;
-    --mv-success-soft: #1b3329;
+    --mv-danger: #ff7073;
+    --mv-danger-fill: #ff7073;
+    --mv-danger-soft: #3a2224;
+    --mv-warning: #f4bb57;
+    --mv-warning-fill: #f4bb57;
+    --mv-warning-soft: #332e24;
+    --mv-success: #65cd94;
+    --mv-success-fill: #65cd94;
+    --mv-success-soft: #20312d;
 
-    --mv-icon-folder: #e3b55b;
+    --mv-icon-folder: #f4bb57;
     --mv-icon-system: #7fb2dc;
-    --mv-icon-key: #f2c261;
-    --mv-icon-cert: #5fc39a;
-    --mv-icon-doc: #a2a99c;
+    --mv-icon-key: #f4bb57;
+    --mv-icon-cert: #65cd94;
+    --mv-icon-doc: #9ba4ab;
     --mv-icon-otp: #c4a3e6;
-    --mv-icon-org: #a2a99c;
+    --mv-icon-org: #9ba4ab;
 
-    --mv-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
-    --mv-focus: 0 0 0 3px rgba(99, 188, 207, 0.4);
+    --mv-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3);
+    --mv-shadow: 0 16px 38px rgba(0, 0, 0, 0.42);
+    --mv-focus: 0 0 0 3px rgba(101, 205, 148, 0.4);
   }
 }

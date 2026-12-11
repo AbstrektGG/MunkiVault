@@ -61,10 +61,10 @@ export function ChangeForm({ orgId, change, systems, people, me, cancelHref }: P
             </div>
           ) : <p className="help">This organization has no systems yet.</p>}
         </div>
-        <div className="wide"><label htmlFor="description">Description and reason</label><MarkdownEditor name="description" defaultValue={change?.description ?? ""} rows={5} /></div>
-        <div className="wide"><label htmlFor="plan">Implementation plan</label><MarkdownEditor name="plan" defaultValue={change?.plan ?? ""} rows={6} /></div>
-        <div className="wide"><label htmlFor="rollback">Rollback plan</label><MarkdownEditor name="rollback" defaultValue={change?.rollback ?? ""} rows={4} /></div>
-        {change ? <div className="wide"><label htmlFor="outcome">Outcome and notes</label><MarkdownEditor name="outcome" defaultValue={change?.outcome ?? ""} rows={4} /></div> : null}
+        <div className="wide"><label htmlFor="description">Description and reason</label><MarkdownEditor name="description" defaultValue={change?.description ?? ""} rows={5} orgId={orgId} /></div>
+        <div className="wide"><label htmlFor="plan">Implementation plan</label><MarkdownEditor name="plan" defaultValue={change?.plan ?? ""} rows={6} orgId={orgId} /></div>
+        <div className="wide"><label htmlFor="rollback">Rollback plan</label><MarkdownEditor name="rollback" defaultValue={change?.rollback ?? ""} rows={4} orgId={orgId} /></div>
+        {change ? <div className="wide"><label htmlFor="outcome">Outcome and notes</label><MarkdownEditor name="outcome" defaultValue={change?.outcome ?? ""} rows={4} orgId={orgId} /></div> : null}
       </div>
       <div className="form-foot"><Submit>{change ? "Save change" : "Create change"}</Submit><Link href={cancelHref} className="btn btn-ghost">Cancel</Link></div>
     </ActionForm>

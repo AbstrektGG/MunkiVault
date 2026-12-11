@@ -49,12 +49,20 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       return o && isKind(o.kind) ? [{ kind: o.kind, id: o.entityId, orgId: o.orgId, name: o.name, extra: `Note: ${n.title}`, noteId: n.id }] : [];
     });
     const tag = (rows: Omit<Hit, "kind">[], kind: Kind) => rows.map((r) => ({ ...r, kind }));
-    hits = [...tag(a, "assets"), ...tag(c, "credentials"), ...tag(s, "certificates"), ...tag(d, "documents"), ...tag(o, "otp"), ...tag(it.map((r) => ({ ...r, extra: ITEM_TYPES[r.extra ?? ""]?.label ?? r.extra })), "items"), ...noteHits];
+    // An ordinary search finds tags too: entries carrying a tag that starts with what was typed, first.
+    const typedTag = normaliseTag(q);
+    const tagged = typedTag ? await db.select({ kind: entryTags.kind, entityId: entryTags.entityId, tag: entryTags.tag }).from(entryTags)
+      .where(and(inArray(entryTags.orgId, ids), ilike(entryTags.tag, `${typedTag.replace(/[\\%_]/g, "\\$&")}%`))).limit(100) : [];
+    const tagOf = new Map(tagged.map((t) => [`${t.kind}:${t.entityId}`, t.tag]));
+    const tagHits: Hit[] = (await labelRefs(tagged)).filter((l) => isKind(l.kind))
+      .map((l) => ({ kind: l.kind as Kind, id: l.entityId, orgId: l.orgId, name: l.name, extra: `#${tagOf.get(`${l.kind}:${l.entityId}`)}` }));
+    const seen = new Set(tagHits.map((h) => `${h.kind}:${h.id}`));
+    hits = [...tagHits, ...[...tag(a, "assets"), ...tag(c, "credentials"), ...tag(s, "certificates"), ...tag(d, "documents"), ...tag(o, "otp"), ...tag(it.map((r) => ({ ...r, extra: ITEM_TYPES[r.extra ?? ""]?.label ?? r.extra })), "items")].filter((h) => !seen.has(`${h.kind}:${h.id}`)), ...noteHits];
   }
   const matchedOrgs = q.length >= 2 ? orgs.filter((o) => o.name.toLowerCase().includes(q.toLowerCase())) : [];
   return (
     <div className="stack">
-      <PageHead title={q ? `Results for "${q}"` : "Search"} />
+      <PageHead eyebrow="Search" title={q ? `Results for "${q}"` : "Search"} />
       {q.length < 2 ? <p className="muted">Type at least two characters in the search box above, or #tag to find tagged entries. Secrets are never searched.</p> : null}
       {matchedOrgs.length ? (
         <section className="card"><div className="card-head"><h2>Organizations</h2></div>

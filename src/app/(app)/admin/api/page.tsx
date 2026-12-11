@@ -8,6 +8,7 @@ import { ApiKeyForm } from "@/components/admin/ApiKeyForm";
 import { ConfirmButton } from "@/components/ui";
 import { LocalTime } from "@/components/LocalTime";
 import { Fold } from "@/components/Fold";
+import { BASE_PATH, withBase } from "@/lib/base-path";
 
 export const metadata = { title: "API keys" };
 
@@ -18,7 +19,8 @@ export default async function ApiKeysPage() {
     db.select({ id: organizations.id, name: organizations.name }).from(organizations).where(isNull(organizations.ownerId)).orderBy(asc(organizations.name)),
   ]);
   const orgName = new Map(orgs.map((o) => [o.id, o.name]));
-  const base = (process.env.APP_URL ?? "https://munkivault.example.com").replace(/\/$/, "");
+  const app = (process.env.APP_URL ?? "https://munkivault.example.com").replace(/\/$/, "");
+  const base = BASE_PATH && !app.endsWith(BASE_PATH) ? app + BASE_PATH : app;
   const active = keys.filter((k) => keyStatus(k.key, { disabled: k.ownerDisabled, role: k.ownerRole }) === "active");
   const inactive = keys.filter((k) => !active.includes(k));
 
@@ -68,7 +70,7 @@ export default async function ApiKeysPage() {
 
       <section className="card card-body api-docs">
         <h2>Using the API</h2>
-        <p className="muted">The full description is at <a href="/api/v1/openapi.json" target="_blank" rel="noopener"><code>/api/v1/openapi.json</code></a> (OpenAPI 3.1: import it into Postman, Bruno or an n8n HTTP node). The main endpoints, under <code>{base}/api/v1</code>:</p>
+        <p className="muted">The full description is at <a href={withBase("/api/v1/openapi.json")} target="_blank" rel="noopener"><code>/api/v1/openapi.json</code></a> (OpenAPI 3.1: import it into Postman, Bruno or an n8n HTTP node). The main endpoints, under <code>{base}/api/v1</code>:</p>
         <table className="small">
           <tbody>
             {[

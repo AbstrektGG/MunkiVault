@@ -9,13 +9,17 @@ RUN cat /usr/local/share/munkivault-certs/*.pem /usr/local/share/munkivault-cert
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS build
+# Serve under a sub-path, such as /munkivault for our hosted vault. Fixed at build time.
+ARG MUNKIVAULT_BASE_PATH=""
+ENV MUNKIVAULT_BASE_PATH=$MUNKIVAULT_BASE_PATH
 COPY package.json package-lock.json ./
 RUN if [ -f /etc/munkivault-extra-ca.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/munkivault-extra-ca.pem; fi; npm ci
 COPY . .
 RUN npm run build && npm prune --omit=dev
 
 FROM base AS runtime
-ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+ARG MUNKIVAULT_BASE_PATH=""
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 MUNKIVAULT_BASE_PATH=$MUNKIVAULT_BASE_PATH
 COPY --from=build --chown=node:node /app/package.json /app/next.config.mjs /app/drizzle.config.ts ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/.next ./.next
@@ -27,6 +31,6 @@ RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:3000' + (process.env.MUNKIVAULT_BASE_PATH || '') + '/login', { headers: { 'x-munkivault-gate': process.env.MUNKIVAULT_GATE_SECRET || '' } }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 # Applies any pending database migrations, then starts the server.
 CMD ["sh", "-c", "if [ -f /etc/munkivault-extra-ca.pem ]; then export NODE_EXTRA_CA_CERTS=/etc/munkivault-extra-ca.pem; fi; npm run db:migrate && exec npx next start"]

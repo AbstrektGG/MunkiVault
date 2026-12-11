@@ -114,8 +114,12 @@ export const assets = pgTable("assets", {
   location: text("location"),
   protocol: text("protocol").notNull().default("none"),
   // none | linked (credentials linked from this vault) | user (each user's personal vault, matched by name)
+  // | custom (a username and password kept on the system itself)
   credentialSource: text("credential_source").notNull().default("none"),
   userVaultKey: text("user_vault_key"),
+  // Only for credentialSource "custom". The password is encrypted like every other secret.
+  username: text("username"),
+  password: text("password"),
   port: integer("port"),
   warrantyExpires: date("warranty_expires"),
   notes: text("notes"),
@@ -160,6 +164,13 @@ export const assetCredentials = pgTable("asset_credentials", {
   credentialId: uuid("credential_id").notNull().references(() => credentials.id, { onDelete: "cascade" }),
   position: integer("position").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.assetId, t.credentialId] }), index("asset_credentials_credential_idx").on(t.credentialId)]);
+
+// Credentials linked to an entry of another type that signs in somewhere (Web login), like a system's.
+export const itemCredentials = pgTable("item_credentials", {
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  credentialId: uuid("credential_id").notNull().references(() => credentials.id, { onDelete: "cascade" }),
+  position: integer("position").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.itemId, t.credentialId] }), index("item_credentials_credential_idx").on(t.credentialId)]);
 
 export const certificates = pgTable("certificates", {
   ...entry(),
@@ -376,6 +387,35 @@ export const integrationLinks = pgTable("integration_links", {
   entityId: uuid("entity_id").notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.source, t.externalId] }), index("integration_links_entity_idx").on(t.kind, t.entityId)]);
+
+// The recycle bin. A deleted entry's stored row is moved here, secrets still encrypted, and taken out of
+// its table, so nothing that lists or searches the vault sees it. What depends on it by id (tags,
+// attachments, favourites, version history) is left where it is, so restoring puts it all back;
+// emptying the bin, or its retention running out, removes those too. See lib/trash.ts.
+export type TrashLinks = {
+  // A system's or Web login's linked credentials, in order; or the systems and Web logins a credential was linked to.
+  credentialIds?: string[];
+  assetIds?: string[];
+  itemIds?: string[];
+  // Certificates and checklists that pointed at a deleted system (their link is cleared on delete).
+  linkedCertificates?: string[];
+  checklistRuns?: string[];
+};
+
+export const trash = pgTable("trash", {
+  id: id(),
+  orgId: uuid("org_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  entityId: uuid("entity_id").notNull(),
+  name: text("name").notNull(),
+  type: text("type"),
+  // No foreign key: the folder may be deleted while the entry waits. It is restored to the top level then.
+  folderId: uuid("folder_id"),
+  row: jsonb("row").notNull().$type<Record<string, unknown>>(),
+  links: jsonb("links").notNull().default({}).$type<TrashLinks>(),
+  deletedBy: uuid("deleted_by").references(() => users.id, { onDelete: "set null" }),
+  deletedAt: ts("deleted_at").notNull().defaultNow(),
+}, (t) => [index("trash_org_idx").on(t.orgId, t.deletedAt), uniqueIndex("trash_entity_idx").on(t.kind, t.entityId)]);
 
 // Keys for the REST API (/api/v1). Only a SHA-256 of the key is stored; the key is shown once when created.
 // A key acts as the person who created it, narrowed by its scopes and (optionally) a list of organizations.

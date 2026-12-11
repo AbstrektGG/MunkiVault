@@ -5,11 +5,10 @@ import { assets, certificates, credentials, documents, items, otps, revisions, u
 import { encryptSecret, canonicalOtp, parseOtp } from "./crypto";
 import { defFor, isItemType, type FieldDef, type Kind } from "./entities";
 import { isUuid } from "./access";
-import { forgetEntry } from "./extras";
 
 // The entry tables share the columns in `entry()`; everything else is driven by the field definitions.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const TABLES: Record<Kind, any> = { assets, credentials, certificates, documents, otp: otps, items };
+export const TABLES: Record<Kind, any> = { assets, credentials, certificates, documents, otp: otps, items };
 
 // "items" rows keep their fields in a JSON column; flatten them so every entry looks the same to callers.
 function fromRow(kind: Kind, row: Record<string, unknown>): Entry {
@@ -119,13 +118,16 @@ export async function parseForm(kind: Kind, orgId: string, input: FormData, exis
   if (kind === "assets") {
     if (out.credentialSource === "user" && !out.userVaultKey) throw new Error("Enter the credential name each user keeps in their personal vault.");
     if (out.credentialSource !== "user") out.userVaultKey = null;
+    // A username and password belong on the system only while it is set to keep its own.
+    if (out.credentialSource !== "custom") { out.username = null; out.password = null; }
+    else if (!out.username && !out.password) throw new Error("Enter the username and password for this system, or choose another option under Credentials.");
   }
   return out;
 }
 
 type Action = "create" | "update" | "restore" | "delete";
 
-async function writeRevision(tx: Pick<typeof db, "insert">, kind: Kind, orgId: string, entityId: string, version: number, action: Action, snapshot: Values, userId: string) {
+export async function writeRevision(tx: Pick<typeof db, "insert">, kind: Kind, orgId: string, entityId: string, version: number, action: Action, snapshot: Values, userId: string) {
   await tx.insert(revisions).values({ orgId, entityType: kind, entityId, version, action, snapshot, userId });
 }
 
@@ -151,13 +153,10 @@ export async function updateEntry(kind: Kind, existing: Entry, values: Values, u
   return true;
 }
 
-export async function deleteEntry(kind: Kind, existing: Entry, userId: string) {
-  const t = TABLES[kind];
-  await db.transaction(async (tx) => {
-    await writeRevision(tx, kind, existing.orgId, existing.id, existing.version + 1, "delete", snapshotOf(kind, existing), userId);
-    await tx.delete(t).where(eq(t.id, existing.id));
-  });
-  await forgetEntry(kind, existing.id);
+// Deleting moves the entry to the recycle bin (lib/trash.ts). Returns the bin row's id.
+export async function deleteEntry(kind: Kind, existing: Entry, userId: string): Promise<string> {
+  const { moveToTrash } = await import("./trash");
+  return moveToTrash(kind, existing, userId);
 }
 
 export async function listRevisions(kind: Kind, orgId: string, entityId: string) {

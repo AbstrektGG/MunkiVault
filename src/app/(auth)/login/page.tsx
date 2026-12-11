@@ -5,6 +5,7 @@ import { currentUser, hasAnyUser } from "@/lib/auth";
 import { ssoSettings } from "@/lib/oidc";
 import { Brand } from "@/components/Brand";
 import { ActionForm, Submit } from "@/components/ui";
+import { withBase } from "@/lib/base-path";
 
 export const metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {sso ? (
           <>
             {/* A plain link on purpose: this must be a full navigation to the identity provider. */}
-            <a className="btn btn-primary btn-block" href="/api/auth/sso/start"><LogIn size={15} />Continue with {sso.name}</a>
+            <a className="btn btn-primary btn-block" href={withBase("/api/auth/sso/start")}><LogIn size={15} />Continue with {sso.name}</a>
             <div className="divider">or use a local account</div>
           </>
         ) : null}
@@ -42,3 +43,4 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     </main>
   );
 }
+

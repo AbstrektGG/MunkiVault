@@ -83,7 +83,28 @@ export async function breachSettings(): Promise<BreachSettings> {
   return { enabled: Boolean(s?.enabled) };
 }
 
-export type SmtpConfig = { host: string; port: number; security: "starttls" | "tls" | "none"; user: string; password: string; from: string };
+// ---------- Password health ----------
+
+// The rules the Password health report judges by (Settings, Password health).
+export type HealthSettings = {
+  oldAfterDays: number | null; // a password unchanged for longer than this is flagged Old; null turns the check off
+  minLength: number;           // a password shorter than this is flagged Weak
+};
+export const HEALTH_DEFAULTS: HealthSettings = { oldAfterDays: 365, minLength: 10 };
+export const MIN_LENGTH_RANGE = [6, 64] as const;
+
+export async function healthSettings(): Promise<HealthSettings> {
+  const s = await read("health");
+  if (!s) return { ...HEALTH_DEFAULTS };
+  const len = Number(s.minLength);
+  return {
+    oldAfterDays: s.oldAfterDays === null ? null : Number.isInteger(s.oldAfterDays) && (s.oldAfterDays as number) > 0 ? (s.oldAfterDays as number) : HEALTH_DEFAULTS.oldAfterDays,
+    minLength: Number.isInteger(len) && len >= MIN_LENGTH_RANGE[0] && len <= MIN_LENGTH_RANGE[1] ? len : HEALTH_DEFAULTS.minLength,
+  };
+}
+
+import type { SmtpConfig, SmtpOAuth } from "./smtp-auth";
+export type { SmtpConfig } from "./smtp-auth";
 export type NotifySettings = {
   teamsUrl: string; slackUrl: string; smtp: SmtpConfig | null; recipients: string[];
   digest: boolean; digestHour: number; digestDays: number; changes: boolean; checklists: boolean;
@@ -91,9 +112,12 @@ export type NotifySettings = {
 export async function notifySettings(): Promise<NotifySettings> {
   const s = (await read("notifications")) ?? {};
   const smtp = s.smtp as (Omit<SmtpConfig, "password"> & { password?: string }) | null | undefined;
+  // OAuth secrets are stored encrypted, like the password.
+  const o = (smtp?.oauth ?? {}) as SmtpOAuth;
+  const oauth: SmtpOAuth = { ...o, clientSecret: dec(o.clientSecret), serviceAccount: dec(o.serviceAccount), refreshToken: dec(o.refreshToken) };
   return {
     teamsUrl: dec(s.teamsUrl), slackUrl: dec(s.slackUrl),
-    smtp: smtp?.host ? { ...smtp, password: dec(smtp.password) } : null,
+    smtp: smtp?.host ? { ...smtp, auth: smtp.auth ?? "password", password: dec(smtp.password), oauth } : null,
     recipients: Array.isArray(s.recipients) ? (s.recipients as string[]) : [],
     digest: s.digest !== false, digestHour: typeof s.digestHour === "number" ? s.digestHour : 8, digestDays: typeof s.digestDays === "number" ? s.digestDays : 30,
     changes: s.changes !== false, checklists: s.checklists !== false,
@@ -109,3 +133,23 @@ export async function entraConnections(): Promise<EntraConnection[]> {
   return Array.isArray(s?.connections) ? (s.connections as EntraConnection[]) : [];
 }
 export const decryptSetting = dec;
+
+// ---------- Retention ----------
+
+// How long the recycle bin and version history keep things. null means no limit. Applied daily, and when
+// saved (lib/trash.ts applyRetention). The newest version of every entry is always kept.
+export type RetentionSettings = {
+  binDays: number | null;            // days a deleted entry waits in the recycle bin
+  binMaxItems: number | null;        // most entries the bin holds per organization; the oldest go first
+  historyDays: number | null;        // days older versions are kept
+  historyMaxVersions: number | null; // most versions kept per entry
+};
+
+export const RETENTION_DEFAULTS: RetentionSettings = { binDays: 30, binMaxItems: 1000, historyDays: null, historyMaxVersions: null };
+
+export async function retentionSettings(): Promise<RetentionSettings> {
+  const v = await read("retention");
+  if (!v) return { ...RETENTION_DEFAULTS };
+  const n = (x: unknown) => (typeof x === "number" && Number.isInteger(x) && x > 0 ? x : null);
+  return { binDays: n(v.binDays), binMaxItems: n(v.binMaxItems), historyDays: n(v.historyDays), historyMaxVersions: n(v.historyMaxVersions) };
+}

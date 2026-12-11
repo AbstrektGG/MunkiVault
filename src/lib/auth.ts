@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { randomToken, sha256 } from "./crypto";
 import { securitySettings } from "./settings";
+import { COOKIE_PATH } from "./base-path";
 
 const COOKIE = "mv_session";
 
@@ -28,7 +29,7 @@ export async function createSession(userId: string) {
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, userId));
   await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
   (await cookies()).set(COOKIE, token, {
-    httpOnly: true, sameSite: "lax", secure: secureCookies(), path: "/", expires: expiresAt,
+    httpOnly: true, sameSite: "lax", secure: secureCookies(), path: COOKIE_PATH, expires: expiresAt,
   });
 }
 
@@ -36,7 +37,7 @@ export async function destroySession() {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (token) await db.delete(sessions).where(eq(sessions.id, sha256(token)));
-  jar.delete(COOKIE);
+  jar.delete({ name: COOKIE, path: COOKIE_PATH });
 }
 
 export async function destroyUserSessions(userId: string) {

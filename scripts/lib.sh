@@ -17,8 +17,8 @@ Then close this terminal, run 'wsl --shutdown' in Windows PowerShell, reopen Ubu
 turn on your Ubuntu distro, click Apply & restart, then close and reopen this terminal and try again."
 fi
 
-# Waits until the app container reports healthy, or fails after about two minutes.
-wait_healthy() {
+# Waits until the app container reports healthy. Returns 1 after about two minutes if it does not.
+try_healthy() {
   local id status
   for _ in $(seq 1 60); do
     id=$(docker compose ps -q app 2>/dev/null || true)
@@ -27,7 +27,12 @@ wait_healthy() {
     sleep 2
   done
   docker compose logs --tail 40 app
-  die "MunkiVault did not become healthy. The log above should say why."
+  return 1
+}
+
+# The same, but stops the script when MunkiVault does not come up.
+wait_healthy() {
+  try_healthy || die "MunkiVault did not become healthy. The log above should say why."
 }
 
 app_url() {

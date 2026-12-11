@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { ListChecks, Plus } from "lucide-react";
+import { ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "@/db";
 import { checklistRuns, checklistTemplates, organizations, users } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
@@ -8,6 +8,8 @@ import { sharedOrgsWithPerms } from "@/lib/procedures-server";
 import { RUN_STATUSES, type RunStatus } from "@/lib/procedures";
 import { fmtDate } from "@/lib/format";
 import { Empty, ExpiryBadge, PageHead } from "@/components/server";
+import { ConfirmButton } from "@/components/ui";
+import { deleteTemplateAction } from "@/app/procedures-actions";
 
 export const metadata = { title: "Checklists" };
 
@@ -34,7 +36,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
   };
   return (
     <div className="stack">
-      <PageHead title="Checklists">
+      <PageHead eyebrow="Documentation" title="Checklists" sub="Reusable templates for repeatable work, and the runs in progress.">
         {canStart ? <Link href="/checklists/new" className="btn btn-primary"><Plus size={15} />Start a checklist</Link> : null}
       </PageHead>
       <section className="card">
@@ -75,7 +77,19 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
             <tr key={t.id}>
               <td className="primary"><Link href={`/checklists/templates/${t.id}`}>{t.name}</Link>{t.description ? <div className="muted small">{t.description}</div> : null}</td>
               <td className="muted">{t.steps.length} step{t.steps.length === 1 ? "" : "s"}</td>
-              <td style={{ textAlign: "right" }}>{canStart ? <Link className="btn btn-sm" href={`/checklists/new?template=${t.id}`}>Start</Link> : null}</td>
+              <td style={{ textAlign: "right" }}>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  {canStart ? <Link className="btn btn-sm" href={`/checklists/new?template=${t.id}`}>Start</Link> : null}
+                  {/* The same rule as the template page: whoever created it, or an administrator. */}
+                  {t.createdBy === user.id || user.role === "admin" ? (
+                    <>
+                      <Link className="btn btn-sm" href={`/checklists/templates/${t.id}`}><Pencil size={13} />Edit</Link>
+                      <ConfirmButton action={deleteTemplateAction.bind(null, t.id)} question={`Delete the template "${t.name}"? Checklists already started from it keep their steps.`}
+                        className="btn btn-sm btn-danger"><Trash2 size={13} />Delete</ConfirmButton>
+                    </>
+                  ) : null}
+                </div>
+              </td>
             </tr>
           ))}</tbody></table>
         ) : <Empty title="No templates yet"><p>Create one for any process you repeat.</p></Empty>}

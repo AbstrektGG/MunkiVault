@@ -13,7 +13,8 @@ const KEYBOARD_RUNS = ["qwertyuiop", "asdfghjkl", "zxcvbnm", "1234567890", "abcd
 
 export type PasswordCheck = { bits: number; weak: boolean; reason?: string };
 
-export function checkPassword(pw: string): PasswordCheck {
+/** Judges a password. minLength is Settings, Password health (10 unless changed). */
+export function checkPassword(pw: string, minLength = 10): PasswordCheck {
   const lower = pw.toLowerCase();
   let pool = 0;
   if (/[a-z]/.test(pw)) pool += 26;
@@ -27,9 +28,8 @@ export function checkPassword(pw: string): PasswordCheck {
   if (SEASON_YEAR.test(pw)) return { bits, weak: true, reason: "A season or month with a year" };
   if (COMMON.has(lower) || COMMON.has(stripped) || COMMON.has(lower.replace(/[!@#$.]+$/, ""))) return { bits, weak: true, reason: "A common password" };
   if (KEYBOARD_RUNS.some((run) => run.length >= 6 && lower.length >= 6 && run.includes(lower.replace(/\d+$/, "")))) return { bits, weak: true, reason: "A keyboard or alphabet run" };
-  if (pw.length < 10) return { bits, weak: true, reason: `Only ${pw.length} characters` };
+  if (pw.length < minLength) return { bits, weak: true, reason: `Only ${pw.length} characters` };
   if (bits < 50) return { bits, weak: true, reason: "Too few different characters" };
   return { bits, weak: false };
 }
 
-export const OLD_AFTER_DAYS = 365;

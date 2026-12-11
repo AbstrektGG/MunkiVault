@@ -35,7 +35,7 @@ export default async function AuthenticatorPage({ searchParams }: { searchParams
   const shared = orgs.filter((o) => !o.ownerId && levels[o.id]);
   return (
     <div className="stack">
-      <PageHead title="Authenticator">
+      <PageHead eyebrow="Vault" title="Authenticator" sub="Every one-time code in a vault, in one list. Click a code to copy it.">
         <form className="row">
           <select name="vault" defaultValue={org.id} aria-label="Vault" style={{ width: 240 }}>
             <option value={personal.id}>My vault (private)</option>

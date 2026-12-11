@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { saveNoteAction } from "@/app/notes-actions";
 import { ActionForm, Submit } from "../ui";
 import { MarkdownEditor } from "../MarkdownEditor";
@@ -23,7 +24,7 @@ export function NoteForm({ orgId, kind, entityId, note }: { orgId: string; kind:
         <datalist id="note-titles">{TEMPLATES.map(([t]) => <option key={t} value={t} />)}</datalist>
       </div>
       <label htmlFor="content">Content</label>
-      {note ? <MarkdownEditor name="content" defaultValue={note.content} rows={22} /> : <NewNoteEditor />}
+      {note ? <MarkdownEditor name="content" defaultValue={note.content} rows={22} orgId={orgId} /> : <NewNoteEditor orgId={orgId} />}
       <div className="form-foot">
         <Submit>{note ? "Save note" : "Create note"}</Submit>
         <Link href={back} className="btn">Cancel</Link>
@@ -32,8 +33,9 @@ export function NoteForm({ orgId, kind, entityId, note }: { orgId: string; kind:
   );
 }
 
-// For a new note: start blank or from a table template, chosen by title.
-function NewNoteEditor() {
+// For a new note: start blank or from a table template. Choosing one reloads the editor with it.
+function NewNoteEditor({ orgId }: { orgId: string }) {
+  const [seed, setSeed] = useState({ n: 0, body: "" });
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div className="row small muted">Start from a template:
@@ -41,15 +43,14 @@ function NewNoteEditor() {
           <button key={t} type="button" className="btn btn-sm btn-ghost" onClick={(e) => {
             const form = e.currentTarget.form!;
             const title = form.elements.namedItem("title") as HTMLInputElement;
-            const area = form.querySelector<HTMLTextAreaElement>("textarea[name=content]")!;
-            if (area.value.trim() && !window.confirm("Replace what you have written with the template?")) return;
+            const current = form.querySelector<HTMLInputElement | HTMLTextAreaElement>("[name=content]")?.value ?? "";
+            if (current.trim() && !window.confirm("Replace what you have written with the template?")) return;
             if (!title.value.trim()) title.value = t;
-            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-            setter.call(area, body); area.dispatchEvent(new Event("input", { bubbles: true }));
+            setSeed((s) => ({ n: s.n + 1, body }));
           }}>{t}</button>
         ))}
       </div>
-      <MarkdownEditor name="content" rows={22} />
+      <MarkdownEditor key={seed.n} name="content" defaultValue={seed.body} rows={22} orgId={orgId} />
     </div>
   );
 }

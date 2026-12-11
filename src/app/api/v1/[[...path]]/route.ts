@@ -3,6 +3,7 @@ import { ApiError, authenticate } from "@/lib/api-keys";
 import { handleApi } from "@/lib/api";
 import { openApiSpec } from "@/lib/api-spec";
 import { clientIp } from "@/lib/auth";
+import { BASE_PATH } from "@/lib/base-path";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,9 @@ const MAX_BODY = 2 * 1024 * 1024;
 // cross-site request protection. Every response is JSON.
 async function handle(req: NextRequest, ctx: { params: Promise<{ path?: string[] }> }) {
   const path = ((await ctx.params).path ?? []).map(decodeURIComponent);
-  const origin = process.env.APP_URL?.replace(/\/$/, "") || req.nextUrl.origin;
+  // The app's public base, including the path it is served under, for links in responses.
+  const app = process.env.APP_URL?.replace(/\/$/, "") || req.nextUrl.origin;
+  const origin = BASE_PATH && !app.endsWith(BASE_PATH) ? app + BASE_PATH : app;
   if (req.method === "GET" && (path.length === 0 || (path.length === 1 && path[0] === "openapi.json"))) {
     return NextResponse.json(openApiSpec(origin));
   }

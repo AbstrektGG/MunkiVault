@@ -12,7 +12,7 @@ export default async function Page() {
   const rows = await favouritesFor(user.id, orgs.map((o) => o.id));
   return (
     <div className="stack">
-      <PageHead title="Favourites" />
+      <PageHead eyebrow="Overview" back={["Dashboard", "/"]} title="Favourites" />
       <p className="muted">Entries you have starred, newest first.</p>
       <section className="card">{rows.length ? <EntryRefList rows={rows} /> : <Empty title="Star an entry to keep it here" />}</section>
     </div>

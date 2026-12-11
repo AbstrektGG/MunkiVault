@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
@@ -23,7 +24,7 @@ export default async function GroupPage({ params }: { params: Promise<{ groupId:
   const memberIds = new Set(members.map((m) => m.userId));
   return (
     <div className="stack" style={{ maxWidth: 860 }}>
-      <div><div className="crumbs"><Link href="/admin/groups">Groups</Link></div><h2 style={{ fontSize: 19 }}>{group.name}</h2></div>
+      <div><BackLink href="/admin/groups" label="Groups" /><div className="crumbs"><Link href="/admin/groups">Groups</Link></div><h2 style={{ fontSize: 19 }}>{group.name}</h2></div>
       <section className="card card-body">
         <ActionForm action={saveGroupAction.bind(null, groupId)}>
           <div className="form-grid">

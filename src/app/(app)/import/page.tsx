@@ -15,7 +15,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
     .sort((a, b) => Number(b.personal) - Number(a.personal) || a.name.localeCompare(b.name));
   return (
     <div className="stack" style={{ maxWidth: 860 }}>
-      <PageHead title="Import from Keeper" />
+      <PageHead eyebrow="Vault" back={["Organizations", "/orgs"]} title="Import from Keeper" />
       <section className="card card-body">
         <h2 style={{ marginBottom: 8 }}>1. Export from Keeper</h2>
         <ol className="plain-list numbered">

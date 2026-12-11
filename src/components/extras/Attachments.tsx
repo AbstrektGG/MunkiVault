@@ -7,6 +7,7 @@ import { maybeViewable } from "@/lib/viewer";
 import { FileViewer } from "./FileViewer";
 import { toast } from "../commands";
 import { LocalTime } from "../LocalTime";
+import { withBase } from "@/lib/base-path";
 
 type File_ = { id: string; filename: string; size: number; sensitive: boolean; uploadedBy: string | null; createdAt: string };
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 ** 2).toFixed(1)} MB`);
@@ -27,7 +28,7 @@ export function Attachments({ orgId, kind, entityId, files, canUpload, canDelete
     for (const f of Array.from(list)) {
       const body = new FormData();
       body.set("orgId", orgId); body.set("kind", kind); body.set("entityId", entityId); body.set("sensitive", String(sensitive)); body.set("file", f);
-      const r = await fetch("/api/attachments", { method: "POST", body });
+      const r = await fetch(withBase("/api/attachments"), { method: "POST", body });
       if (!r.ok) toast(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `Could not upload ${f.name}.`, "error");
       else toast(`Uploaded ${f.name}`);
     }
@@ -62,12 +63,12 @@ export function Attachments({ orgId, kind, entityId, files, canUpload, canDelete
                 {allowed && maybeViewable(f.filename) ? (
                   <button type="button" className="btn btn-sm" onClick={() => setViewing(viewables.findIndex((v) => v.id === f.id))}><Eye size={14} />View</button>
                 ) : null}{" "}
-                {allowed ? <a className="btn btn-sm" href={`/api/attachments/${f.id}`} download><Download size={14} />Download</a>
+                {allowed ? <a className="btn btn-sm" href={withBase(`/api/attachments/${f.id}`)} download><Download size={14} />Download</a>
                   : <span className="muted small">Your role does not include using secrets here</span>}
                 {canDelete ? (
                   <button type="button" className="btn btn-ghost btn-icon" aria-label={`Delete ${f.filename}`} onClick={async () => {
                     if (!window.confirm(`Delete ${f.filename}?`)) return;
-                    const r = await fetch(`/api/attachments/${f.id}`, { method: "DELETE" });
+                    const r = await fetch(withBase(`/api/attachments/${f.id}`), { method: "DELETE" });
                     if (!r.ok) toast("Could not delete the file.", "error"); else { toast(`Deleted ${f.filename}`); router.refresh(); }
                   }}><Trash2 size={14} /></button>
                 ) : null}

@@ -17,7 +17,7 @@ export type FieldDef = {
   placeholder?: string;
   multiline?: boolean; // secrets such as private keys
   copy?: boolean; // offered as "Copy <label>" in the right-click menu
-  expiry?: boolean; // tracked on the Expirations page
+  expiry?: boolean; // tracked in the dashboard's expirations
 };
 
 export type EntityDef = {
@@ -44,6 +44,7 @@ export const CREDENTIAL_SOURCES = [
   ["none", "None"],
   ["linked", "Linked credentials"],
   ["user", "Each user's personal vault"],
+  ["custom", "Enter a username and password"],
 ] as const;
 
 export const DEFAULT_PORTS: Record<string, number> = { rdp: 3389, ssh: 22, https: 443, http: 80, vnc: 5900 };
@@ -75,6 +76,9 @@ export const ENTITIES: Record<Kind, EntityDef> = {
       { name: "port", label: "Port", kind: "number", help: "Leave empty for the protocol default." },
       { name: "credentialSource", label: "Credentials", kind: "select", options: CREDENTIAL_SOURCES, required: true, wide: true },
       { name: "userVaultKey", label: "Credential name in each user's personal vault", kind: "text" },
+      // Credentials entered on the system itself (credentialSource "custom"), shown in the Credentials box.
+      { name: "username", label: "Username", kind: "text", mono: true },
+      { name: "password", label: "Password", kind: "secret" },
       { name: "notes", label: "Notes", kind: "markdown", wide: true },
     ],
   },
@@ -162,7 +166,11 @@ export const lowerLabel = (label: string) => (label === label.toUpperCase() ? la
 // ---------- Additional entry types ----------
 // Stored in one table ("items"); each type defines its own fields. Secret fields are encrypted.
 
-export type ItemType = { type: string; label: string; category: string; description: string; fields: FieldDef[]; columns: string[] };
+export type ItemType = {
+  type: string; label: string; category: string; description: string; fields: FieldDef[]; columns: string[];
+  /** Credential entries can be linked to it, as to a system (lib/credentials.ts). */
+  linkCredentials?: boolean;
+};
 
 const notes: FieldDef = { name: "notes", label: "Notes", kind: "markdown", wide: true };
 const url: FieldDef = { name: "url", label: "URL", kind: "text", mono: true, placeholder: "https://" };
@@ -189,7 +197,7 @@ const ITEM_LIST: ItemType[] = [
     title(), { name: "tenantId", label: "Tenant ID", kind: "text", mono: true, copy: true }, { name: "clientId", label: "Application (client) ID", kind: "text", mono: true, copy: true },
     { name: "clientSecret", label: "Client secret", kind: "secret" }, { name: "subscriptionId", label: "Subscription ID", kind: "text", mono: true, copy: true },
     { ...expires, label: "Secret expires" }, notes] },
-  { type: "web_login", label: "Web login", category: "Credential management", description: "Website sign-in with URL", columns: ["username", "url"], fields: [
+  { type: "web_login", label: "Web login", category: "Credential management", description: "Website sign-in with URL", columns: ["username", "url"], linkCredentials: true, fields: [
     title(), url, username, password, notes] },
   // Keys and certificates
   { type: "ssh_key", label: "SSH key", category: "Keys and certificates", description: "Private key, passphrase and public key", columns: ["username", "fingerprint"], fields: [
@@ -281,3 +289,7 @@ export const CATALOG: CatalogEntry[] = [
 ];
 
 export const DEFAULT_FAVOURITES = ["system", "credential", "otp"];
+
+/** Whether credentials can be linked to an entry of this kind and type: systems, and Web logins. */
+export const canLinkCredentials = (kind: Kind, type?: string | null) =>
+  kind === "assets" || (kind === "items" && Boolean(type && ITEM_TYPES[type]?.linkCredentials));

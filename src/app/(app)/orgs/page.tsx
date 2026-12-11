@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Import, Plus } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { accessibleOrgs } from "@/lib/access";
 import { countEntries } from "@/lib/store";
@@ -14,7 +14,8 @@ export default async function OrgsPage() {
   const groups = [["internal", "Internal infrastructure"], ["customer", "Customers"]] as const;
   return (
     <div className="stack">
-      <PageHead title="Organizations">
+      <PageHead eyebrow="Vault" title="Organizations" sub="Customers and your own infrastructure, each with its own entries and access list.">
+        <Link href="/import" className="btn"><Import size={15} />Import</Link>
         {user.role === "admin" ? <Link href="/orgs/new" className="btn btn-primary"><Plus size={15} />New organization</Link> : null}
       </PageHead>
       {!orgs.length ? <div className="card"><Empty title="No organizations to show" /></div> : null}

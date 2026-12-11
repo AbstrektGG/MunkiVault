@@ -6,8 +6,11 @@ import { copyText } from "@/lib/clipboard";
 export type Field = string;
 export type Target = { orgId: string; kind: string; id: string; name: string };
 
-export function toast(text: string, tone: "ok" | "error" = "ok") {
-  window.dispatchEvent(new CustomEvent("mv:toast", { detail: { text, tone } }));
+export type ToastAction = { label: string; run: () => void | Promise<void> };
+
+/** A short message at the bottom of the screen, optionally with one button (such as Undo). */
+export function toast(text: string, tone: "ok" | "error" = "ok", action?: ToastAction) {
+  window.dispatchEvent(new CustomEvent("mv:toast", { detail: { text, tone, action } }));
 }
 
 export async function copyPlain(text: string, label: string) {

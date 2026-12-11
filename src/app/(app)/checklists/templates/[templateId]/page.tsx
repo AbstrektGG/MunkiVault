@@ -26,7 +26,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ templ
         <Link href={`/checklists/new?template=${t.id}`} className="btn btn-primary">Start this checklist</Link>
       </PageHead>
       <p className="muted small">Created by {author ?? "a removed user"}. Last changed {fmtDateTime(t.updatedAt)}. Changing a template does not affect checklists already started.</p>
-      {canEdit ? <TemplateForm template={t} /> : (
+      {canEdit ? <><h2 className="sub-head" style={{ margin: "4px 0 -4px" }}>Edit template</h2><TemplateForm template={t} /></> : (
         <section className="card card-body">
           {t.description ? <p style={{ marginBottom: 10 }}>{t.description}</p> : null}
           <ol className="template-view">{t.steps.map((s) => <li key={s.id}>{s.text}{s.notes ? <div className="muted small">{s.notes}</div> : null}</li>)}</ol>

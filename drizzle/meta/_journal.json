@@ -110,15 +110,29 @@
     {
       "idx": 15,
       "version": "7",
-      "when": 1796105338807,
-      "tag": "0015_api_keys",
+      "when": 1796173560394,
+      "tag": "0015_system_credentials",
       "breakpoints": true
     },
     {
       "idx": 16,
       "version": "7",
-      "when": 1796937434109,
-      "tag": "0016_entry_notes",
+      "when": 1796176090771,
+      "tag": "0016_recycle_bin",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796258441160,
+      "tag": "0017_item_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796946524697,
+      "tag": "0018_api_keys_entry_notes",
       "breakpoints": true
     }
   ]

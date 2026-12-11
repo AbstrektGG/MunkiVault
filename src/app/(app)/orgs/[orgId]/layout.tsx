@@ -4,6 +4,7 @@ import { countEntries } from "@/lib/store";
 import { ENTITIES, KINDS } from "@/lib/entities";
 import { NavLink } from "@/components/ui";
 import { PageHead } from "@/components/server";
+import { OrgBack } from "@/components/OrgBack";
 
 export default async function OrgLayout({ children, params }: { children: ReactNode; params: Promise<{ orgId: string }> }) {
   const { orgId } = await params;
@@ -12,7 +13,10 @@ export default async function OrgLayout({ children, params }: { children: ReactN
   const base = `/orgs/${orgId}`;
   return (
     <>
+      {org.ownerId ? null : <OrgBack base={base} />}
       <PageHead
+        eyebrow="Vault"
+        back={null}
         crumbs={org.ownerId ? [] : [["Organizations", "/orgs"]]}
         title={org.ownerId
           ? <>My vault <span className="badge badge-accent" style={{ verticalAlign: "middle" }}>Private</span></>

@@ -10,16 +10,18 @@ import {
   passwordProblem, recordLoginFailure, requireAdmin, requireUser,
 } from "@/lib/auth";
 import { audit, has, isUuid, requireOrg } from "@/lib/access";
+import { isLicensed, READ_ONLY_MESSAGE } from "@/lib/licence";
 import { decryptSecret, hashPassword, otpCode, verifyPassword, type OtpAlgorithm } from "@/lib/crypto";
-import { ENTITIES, isKind, type Kind } from "@/lib/entities";
+import { ENTITIES, isKind, type Kind, canLinkCredentials } from "@/lib/entities";
 import { createEntry, deleteEntry, getEntry, parseForm, restoreRevision, updateEntry } from "@/lib/store";
 import { fetchCertificate, type FetchedCert } from "@/lib/certs";
 import { deleteFolder, descendantIds, getFolder, listFolders, loadTree, moveEntry, resolveFolder, type OrgTree } from "@/lib/folders";
 import { FOLDER_ICONS, DEFAULT_PORTS, defFor, isItemType } from "@/lib/entities";
-import { appendLink, resolveCredential, setLinkedCredentials } from "@/lib/credentials";
+import { appendItemLink, appendLink, resolveCredential, setItemCredentials, setLinkedCredentials } from "@/lib/credentials";
 import { snapshotOf } from "@/lib/store";
 import { forgetOrgFiles, isFavourite } from "@/lib/extras";
 import { adminReset2fa, startChallenge } from "./twofactor-actions";
+import { withBase } from "@/lib/base-path";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -117,6 +119,7 @@ export async function saveOrgAction(orgId: string | null, _prev: FormState, form
     revalidatePath("/", "layout");
   } else {
     const user = await requireAdmin();
+    if (!(await isLicensed())) return { error: READ_ONLY_MESSAGE };
     const [row] = await db.insert(organizations).values({ name, kind, description }).returning({ id: organizations.id });
     id = row.id;
     await audit(user, "org.created", { orgId: id, detail: name });
@@ -153,6 +156,7 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
       }
       const values = await parseForm(kind, orgId, form, existing);
       const folderId = await resolveFolder(orgId, form.get("folderId"));
+      const split = kind === "assets" ? await splitOffCredential(user, orgId, form, values, folderId) : null;
       if (await updateEntry(kind, existing, values, user.id)) {
         await audit(user, `${kind}.updated`, { orgId, entityType: kind, entityId: id, detail: String(values.name) });
       }
@@ -161,16 +165,19 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
         await moveEntry(kind, id, folderId);
         await audit(user, `${kind}.moved`, { orgId, entityType: kind, entityId: id, detail: String(values.name) });
       }
-      if (kind === "assets") await saveLinks(user, orgId, id, String(values.name), values.credentialSource === "linked" ? form.getAll("credentialIds").map(String) : []);
+      if (kind === "assets") await saveLinks(user, orgId, id, String(values.name), split ?? (values.credentialSource === "linked" ? form.getAll("credentialIds").map(String) : []));
+      if (kind === "items" && canLinkCredentials(kind, existing.type as string | null)) await saveItemLinks(user, orgId, id, String(values.name), form.getAll("credentialIds").map(String));
       target = id;
     } else {
       const type = kind === "items" ? str(form, "type") : undefined;
       const values = await parseForm(kind, orgId, form, null, type);
       const folderId = await resolveFolder(orgId, form.get("folderId"));
+      const split = kind === "assets" ? await splitOffCredential(user, orgId, form, values, folderId) : null;
       target = await createEntry(kind, orgId, values, user.id, folderId, type);
       if (kind === "assets" && values.credentialSource === "linked") {
-        await saveLinks(user, orgId, target, String(values.name), form.getAll("credentialIds").map(String));
+        await saveLinks(user, orgId, target, String(values.name), split ?? form.getAll("credentialIds").map(String));
       }
+      if (kind === "items" && canLinkCredentials(kind, type)) await saveItemLinks(user, orgId, target, String(values.name), form.getAll("credentialIds").map(String));
       // "New credential" started from a device links the new credential to that device.
       const linkTo = str(form, "linkTo");
       if (kind === "credentials" && linkTo) {
@@ -182,6 +189,13 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
           }
           await audit(user, "assets.credentials_linked", { orgId, entityType: "assets", entityId: device.id, detail: `${device.name}: ${values.name}` });
           dest = `/orgs/${orgId}/assets/${device.id}`;
+        } else {
+          const login = await getEntry("items", orgId, linkTo);
+          if (login && canLinkCredentials("items", login.type as string | null)) {
+            await appendItemLink(login.id, target);
+            await audit(user, "items.credentials_linked", { orgId, entityType: "items", entityId: login.id, detail: `${login.name}: ${values.name}` });
+            dest = `/orgs/${orgId}/items/${login.id}`;
+          }
         }
       }
       await audit(user, `${kind}.created`, { orgId, entityType: kind, entityId: target, detail: String(values.name) });
@@ -193,9 +207,37 @@ export async function saveEntryAction(kindRaw: string, orgId: string, id: string
   redirect(dest ?? `/orgs/${orgId}/${kind}/${target}`);
 }
 
+// A username and password typed on a system, which its editor chose to keep as a credential entry of
+// their own ("Save these credentials as a separate entry?" in the form). Creates that credential in the
+// same folder, and turns the system's values into a link to it. Returns the ids to link, or null when
+// the credentials stay on the system.
+async function splitOffCredential(user: { id: string; email: string }, orgId: string, form: FormData, values: Record<string, unknown>, folderId: string | null): Promise<string[] | null> {
+  if (values.credentialSource !== "custom" || form.get("saveAsCredential") !== "1") return null;
+  const name = str(form, "credentialName");
+  if (!name || name.length > 200) throw new Error("Enter a name for the new credential (up to 200 characters).");
+  const cred = new FormData();
+  cred.set("name", name);
+  cred.set("username", str(form, "username"));
+  cred.set("password", String(form.get("password") ?? ""));
+  if (!cred.get("password") && !cred.get("username")) throw new Error("Enter the username and password to save as a credential.");
+  const credValues = await parseForm("credentials", orgId, cred, null);
+  const credId = await createEntry("credentials", orgId, credValues, user.id, folderId);
+  await audit(user, "credentials.created", { orgId, entityType: "credentials", entityId: credId, detail: `${name} (from ${String(values.name)})` });
+  values.credentialSource = "linked";
+  values.username = null;
+  values.password = null;
+  return [credId];
+}
+
 async function saveLinks(user: { id: string; email: string }, orgId: string, assetId: string, name: string, ids: string[]) {
   if (await setLinkedCredentials({ id: assetId, orgId }, ids)) {
     await audit(user, "assets.credentials_linked", { orgId, entityType: "assets", entityId: assetId, detail: `${name}: ${ids.length} linked` });
+  }
+}
+
+async function saveItemLinks(user: { id: string; email: string }, orgId: string, itemId: string, name: string, ids: string[]) {
+  if (await setItemCredentials({ id: itemId, orgId }, ids)) {
+    await audit(user, "items.credentials_linked", { orgId, entityType: "items", entityId: itemId, detail: `${name}: ${ids.length} linked` });
   }
 }
 
@@ -211,7 +253,7 @@ export async function deleteEntryAction(kindRaw: string, orgId: string, id: stri
   const existing = await getEntry(kind, orgId, id);
   if (existing) {
     await deleteEntry(kind, existing, user.id);
-    await audit(user, `${kind}.deleted`, { orgId, entityType: kind, entityId: id, detail: existing.name });
+    await audit(user, `${kind}.deleted`, { orgId, entityType: kind, entityId: id, detail: `${existing.name} (moved to the recycle bin)` });
     if (existing.folderId) redirect(`/orgs/${orgId}/folders/${existing.folderId}`);
   }
   redirect(`/orgs/${orgId}/${kind}`);
@@ -249,6 +291,16 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
     const favourite = await isFavourite(user.id, kind, id);
     if (kind === "items") {
       const fields = defFor(kind, entry.type).fields;
+      // A Web login with linked credentials: its default one stands in for its own username and password.
+      const r = await resolveCredential(user, kind, entry);
+      if (r.credential) {
+        return { favourite,
+          source: "linked", credentialName: r.credential.name, canReveal,
+          username: r.credential.username ?? undefined, hasPassword: Boolean(r.credential.password), hasTotp: Boolean(r.credential.totp),
+          secrets: fields.filter((f) => f.kind === "secret" && f.name !== "password" && entry[f.name]).map((f) => ({ name: f.name, label: f.label, multiline: f.multiline })),
+          copies: fields.filter((f) => f.copy && f.name !== "username" && entry[f.name]).map((f) => ({ label: f.label, value: String(entry[f.name]) })),
+        };
+      }
       return { favourite,
         source: "direct", hasPassword: false, hasTotp: false, canReveal,
         username: (entry.username as string | null) ?? undefined,
@@ -269,7 +321,7 @@ export async function entryInfoAction(orgId: string, kindRaw: string, id: string
       info.hostname = host || undefined;
       if (host && protocol !== "none") {
         const port = Number(entry.port) || DEFAULT_PORTS[protocol];
-        info.connect = { protocol, href: protocol === "rdp" ? `/orgs/${orgId}/assets/${id}/rdp` : `${protocol}://${host}${port === DEFAULT_PORTS[protocol] ? "" : `:${port}`}` };
+        info.connect = { protocol, href: protocol === "rdp" ? withBase(`/orgs/${orgId}/assets/${id}/rdp`) : `${protocol}://${host}${port === DEFAULT_PORTS[protocol] ? "" : `:${port}`}` };
       }
     }
     return info;
@@ -287,7 +339,9 @@ export async function revealForEntryAction(orgId: string, kindRaw: string, id: s
     const { user, perms } = await requireOrg(orgId);
     const entry = await getEntry(kind, orgId, id);
     if (!entry) return { error: "This item no longer exists." };
-    if (kind === "items") {
+    // A Web login's password and code come from its default linked credential, when it has one.
+    const viaLink = kind === "items" && (field === "password" || field === "totp") && (await resolveCredential(user, kind, entry)).credential;
+    if (kind === "items" && !viaLink) {
       const f = isItemType(entry.type) ? defFor(kind, entry.type).fields.find((x) => x.name === field && x.kind === "secret") : undefined;
       if (!f) return { error: "That field is not a secret of this entry." };
       if (!has(perms, "reveal")) return { error: "You do not have permission to use secrets in this organization." };
@@ -305,7 +359,7 @@ export async function revealForEntryAction(orgId: string, kindRaw: string, id: s
     const stored = field === "password" ? r.credential.password : r.credential.totp;
     if (!stored) return { error: field === "password" ? "No password is stored." : "No one-time code is set up." };
     const plain = decryptSecret(stored);
-    const device = kind === "assets" ? `${entry.name}: ` : "";
+    const device = kind === "assets" || kind === "items" ? `${entry.name}: ` : "";
     const via = r.source === "user" ? " (from their personal vault)" : "";
     const detail = `${device}${r.credential.name}${via}`;
     // Logged against the organization being worked on, so its activity shows who used which credential on which device.
