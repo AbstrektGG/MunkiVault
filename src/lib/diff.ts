@@ -25,3 +25,16 @@ export function diffLines(before: string, after: string): DiffLine[] {
   while (j < b.length) out.push({ op: "add", text: b[j++] });
   return out;
 }
+
+// Keeps two lines of context around each change and folds the rest.
+export function fold(lines: DiffLine[]): (DiffLine | { op: "gap"; text: string })[] {
+  const keep = lines.map((l, i) => l.op !== "same" || lines.slice(Math.max(0, i - 2), i + 3).some((n) => n.op !== "same"));
+  const out: (DiffLine | { op: "gap"; text: string })[] = [];
+  let skipped = 0;
+  lines.forEach((l, i) => {
+    if (keep[i]) { if (skipped) out.push({ op: "gap", text: `${skipped} unchanged line${skipped === 1 ? "" : "s"}` }); skipped = 0; out.push(l); }
+    else skipped++;
+  });
+  if (skipped) out.push({ op: "gap", text: `${skipped} unchanged line${skipped === 1 ? "" : "s"}` });
+  return out;
+}

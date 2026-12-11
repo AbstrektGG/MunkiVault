@@ -1,0 +1,94 @@
+
+> munkivault@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.29
+   - Environments: .env.local, .env
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 18.1s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/5) ...
+   Generating static pages (1/5) 
+   Generating static pages (2/5) 
+   Generating static pages (3/5) 
+ ✓ Generating static pages (5/5)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                              Size  First Load JS
+┌ ƒ /                                                  1.6 kB         107 kB
+├ ƒ /_not-found                                         154 B         103 kB
+├ ƒ /account                                          1.95 kB         112 kB
+├ ƒ /admin                                              177 B         106 kB
+├ ƒ /admin/audit                                        177 B         106 kB
+├ ƒ /admin/groups                                     3.16 kB         109 kB
+├ ƒ /admin/groups/[groupId]                           3.16 kB         109 kB
+├ ƒ /admin/integrations                                4.5 kB         110 kB
+├ ƒ /admin/roles                                        188 B         110 kB
+├ ƒ /admin/roles/[roleId]                               187 B         110 kB
+├ ƒ /admin/security                                   3.15 kB         109 kB
+├ ƒ /admin/settings                                     154 B         103 kB
+├ ƒ /admin/sso                                        4.49 kB         110 kB
+├ ƒ /admin/system                                       154 B         103 kB
+├ ƒ /admin/users                                      3.17 kB         109 kB
+├ ƒ /api/attachments                                  1.57 kB         104 kB
+├ ƒ /api/attachments/[attachmentId]                   1.57 kB         104 kB
+├ ƒ /api/auth/sso/callback                              154 B         103 kB
+├ ƒ /api/auth/sso/start                                 154 B         103 kB
+├ ƒ /api/icons                                          154 B         103 kB
+├ ƒ /api/icons/[iconId]                                 154 B         103 kB
+├ ƒ /api/import/keeper                                1.57 kB         104 kB
+├ ƒ /authenticator                                       3 kB         126 kB
+├ ƒ /checklists                                        1.6 kB         107 kB
+├ ƒ /checklists/[runId]                               5.03 kB         111 kB
+├ ƒ /checklists/new                                   3.17 kB         109 kB
+├ ƒ /checklists/templates/[templateId]                  186 B         111 kB
+├ ƒ /checklists/templates/new                           180 B         111 kB
+├ ƒ /expirations                                        167 B         106 kB
+├ ƒ /favourites                                        1.6 kB         107 kB
+├ ƒ /generator                                        2.26 kB         122 kB
+├ ƒ /health                                           3.16 kB         109 kB
+├ ○ /icon.svg                                             0 B            0 B
+├ ƒ /import                                           4.32 kB         110 kB
+├ ƒ /login                                            3.17 kB         109 kB
+├ ƒ /login/verify                                     3.17 kB         109 kB
+├ ƒ /orgs                                              1.6 kB         107 kB
+├ ƒ /orgs/[orgId]                                       190 B         109 kB
+├ ƒ /orgs/[orgId]/[kind]                                190 B         109 kB
+├ ƒ /orgs/[orgId]/[kind]/[id]                           10 kB         167 kB
+├ ƒ /orgs/[orgId]/[kind]/[id]/edit                      142 B         208 kB
+├ ƒ /orgs/[orgId]/[kind]/[id]/history                 3.17 kB         109 kB
+├ ƒ /orgs/[orgId]/[kind]/[id]/notes/[noteId]          1.55 kB         137 kB
+├ ƒ /orgs/[orgId]/[kind]/[id]/notes/[noteId]/edit       133 B         140 kB
+├ ƒ /orgs/[orgId]/[kind]/[id]/notes/[noteId]/history  3.17 kB         109 kB
+├ ƒ /orgs/[orgId]/[kind]/[id]/notes/new                 133 B         140 kB
+├ ƒ /orgs/[orgId]/[kind]/[id]/rdp                     1.57 kB         104 kB
+├ ƒ /orgs/[orgId]/[kind]/new                            142 B         208 kB
+├ ƒ /orgs/[orgId]/access                              3.17 kB         109 kB
+├ ƒ /orgs/[orgId]/activity                              177 B         106 kB
+├ ƒ /orgs/[orgId]/folders/[folderId]                  1.36 kB         110 kB
+├ ƒ /orgs/[orgId]/folders/[folderId]/edit               132 B         114 kB
+├ ƒ /orgs/[orgId]/folders/new                           132 B         114 kB
+├ ƒ /orgs/[orgId]/settings                              183 B         110 kB
+├ ƒ /orgs/new                                           180 B         110 kB
+├ ƒ /recent                                            1.6 kB         107 kB
+├ ƒ /registers                                         1.6 kB         107 kB
+├ ƒ /registers/[changeId]                             2.09 kB         137 kB
+├ ƒ /registers/[changeId]/edit                          133 B         140 kB
+├ ƒ /registers/new                                      133 B         140 kB
+├ ƒ /search                                            1.6 kB         107 kB
+├ ƒ /setup                                            3.17 kB         109 kB
+├ ƒ /setup-2fa                                          180 B         110 kB
+├ ƒ /vault                                              154 B         103 kB
+└ ƒ /vault/new-credential                               154 B         103 kB
++ First Load JS shared by all                          102 kB
+  ├ chunks/1255-d8a1861c775d9bcc.js                   46.3 kB
+  ├ chunks/4bd1b696-100b9d70ed4e49c1.js               54.2 kB
+  └ other shared chunks (total)                       1.94 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
+import { FilePicker } from "./FilePicker";
 import { withBase } from "@/lib/base-path";
 
 type Summary = {
@@ -44,7 +45,7 @@ export function KeeperImport({ vaults, initialOrg }: { vaults: { id: string; nam
             <select id="orgId" name="orgId" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
               {vaults.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </select></div>
-          <div><label htmlFor="file">Keeper export (.json or .csv)</label><input id="file" name="file" type="file" accept=".json,.csv,application/json,text/csv" /></div>
+          <div><label htmlFor="file">Keeper export (.json or .csv)</label><FilePicker id="file" name="file" accept=".json,.csv,application/json,text/csv" hint="or drop the .json or .csv export here" /></div>
           <div><label htmlFor="root">Put everything in a folder named</label><input id="root" name="root" type="text" maxLength={100} defaultValue="Keeper import" /><div className="help">Keeper&apos;s folders go inside it. Leave empty to import at the top level.</div></div>
           <div style={{ alignSelf: "center" }}><label className="check"><input id="skipDuplicates" type="checkbox" name="skipDuplicates" defaultChecked />Skip records already here (same name in the same folder)</label></div>
         </div>

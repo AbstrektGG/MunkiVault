@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Download, Lock, Paperclip, Trash2, Upload } from "lucide-react";
+import { Download, Eye, Lock, Paperclip, Trash2, Upload } from "lucide-react";
+import { maybeViewable } from "@/lib/viewer";
+import { FileViewer } from "./FileViewer";
 import { toast } from "../commands";
 import { LocalTime } from "../LocalTime";
 import { withBase } from "@/lib/base-path";
@@ -18,6 +20,8 @@ export function Attachments({ orgId, kind, entityId, files, canUpload, canDelete
   const [sensitive, setSensitive] = useState(true);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const viewables = files.filter((f) => (!f.sensitive || canReveal) && maybeViewable(f.filename));
 
   async function upload(list: FileList | File[]) {
     setBusy(true);
@@ -56,7 +60,10 @@ export function Attachments({ orgId, kind, entityId, files, canUpload, canDelete
                 <div className="muted small">{size(f.size)}{f.uploadedBy ? ` · ${f.uploadedBy}` : ""} · <LocalTime iso={f.createdAt} withTime={false} /></div></td>
               <td>{f.sensitive ? <span className="badge" title="Needs the Use secrets permission to download"><Lock size={11} />Contains secrets</span> : null}</td>
               <td style={{ textAlign: "right" }} className="nowrap">
-                {allowed ? <a className="btn btn-sm" href={`/api/attachments/${f.id}`} download><Download size={14} />Download</a>
+                {allowed && maybeViewable(f.filename) ? (
+                  <button type="button" className="btn btn-sm" onClick={() => setViewing(viewables.findIndex((v) => v.id === f.id))}><Eye size={14} />View</button>
+                ) : null}{" "}
+                {allowed ? <a className="btn btn-sm" href={withBase(`/api/attachments/${f.id}`)} download><Download size={14} />Download</a>
                   : <span className="muted small">Your role does not include using secrets here</span>}
                 {canDelete ? (
                   <button type="button" className="btn btn-ghost btn-icon" aria-label={`Delete ${f.filename}`} onClick={async () => {
@@ -70,6 +77,7 @@ export function Attachments({ orgId, kind, entityId, files, canUpload, canDelete
           );
         })}</tbody></table>
       ) : <div className="card-body muted">{canUpload ? "No files yet. Upload, or drop files here: configs, diagrams, PDFs, exports (up to 25 MB each, encrypted at rest)." : "No files."}</div>}
+      <FileViewer files={viewables} index={viewing} onIndex={setViewing} onClose={() => setViewing(null)} />
     </section>
   );
 }

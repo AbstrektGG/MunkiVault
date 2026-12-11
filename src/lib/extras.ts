@@ -5,7 +5,7 @@ import path from "node:path";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { db } from "@/db";
-import { assets, attachments, breachChecks, integrationLinks, certificates, credentials, documents, entryTags, favourites, items, organizations, otps, recentItems, relations } from "@/db/schema";
+import { assets, attachments, breachChecks, entryNotes, integrationLinks, certificates, credentials, documents, entryTags, favourites, items, organizations, otps, recentItems, relations } from "@/db/schema";
 import type { Kind } from "./entities";
 import { isKind } from "./entities";
 import { applyIcons, forgetEntryIcon } from "./entry-icons";
@@ -141,6 +141,7 @@ export async function forgetEntry(kind: string, entityId: string) {
     forgetEntryIcon(kind, entityId),
     db.delete(breachChecks).where(and(eq(breachChecks.kind, kind), eq(breachChecks.entityId, entityId))),
     db.delete(integrationLinks).where(and(eq(integrationLinks.kind, kind), eq(integrationLinks.entityId, entityId))),
+    db.delete(entryNotes).where(and(eq(entryNotes.kind, kind), eq(entryNotes.entityId, entityId))),
     ...files.map((f) => removeStoredFile(f.id)),
   ]);
 }

@@ -5,6 +5,7 @@ import { attachments } from "@/db/schema";
 import { audit, isUuid, requireOrg } from "@/lib/access";
 import { readStoredFile, removeStoredFile } from "@/lib/extras";
 import { sameOrigin } from "@/lib/request";
+import { viewable } from "@/lib/viewer";
 
 export const dynamic = "force-dynamic";
 
@@ -15,19 +16,38 @@ async function load(attachmentId: string) {
 }
 
 // Download. Files marked as containing secrets need "Use secrets"; others need "View entries".
-// Always sent as a download, never displayed inline, so an uploaded HTML or SVG file cannot run.
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ attachmentId: string }> }) {
+// Downloads are always sent as attachments. With ?view=1 the file is shown in the app instead,
+// but only when its bytes are an image, a PDF or plain UTF-8 text; the type is taken from the
+// content, never from the uploader, so an HTML or SVG file can never be displayed or run.
+export async function GET(req: NextRequest, { params }: { params: Promise<{ attachmentId: string }> }) {
   const a = await load((await params).attachmentId);
   if (!a) return new NextResponse("Not found", { status: 404 });
+  const view = req.nextUrl.searchParams.get("view") === "1";
   let user;
-  try { ({ user } = await requireOrg(a.orgId, a.sensitive ? "reveal" : "view")); } catch { return new NextResponse("You do not have permission to download this file.", { status: 403 }); }
+  try { ({ user } = await requireOrg(a.orgId, a.sensitive ? "reveal" : "view")); } catch { return new NextResponse(`You do not have permission to ${view ? "view" : "download"} this file.`, { status: 403 }); }
   let data: Buffer;
   try { data = await readStoredFile(a.id); } catch { return new NextResponse("The file is missing or damaged.", { status: 410 }); }
+  const safeName = a.filename.replace(/[^\x20-\x7e]|"/g, "_");
+  if (view) {
+    const v = viewable(a.filename, data);
+    if (!v) return new NextResponse("This type of file cannot be shown here. Download it instead.", { status: 415 });
+    await audit(user, "attachment.viewed", { orgId: a.orgId, entityType: a.kind, entityId: a.entityId, detail: a.filename });
+    return new NextResponse(new Uint8Array(data), {
+      headers: {
+        "Content-Type": v.contentType,
+        "Content-Disposition": `inline; filename="${safeName}"`,
+        "Content-Length": String(data.length),
+        "X-Content-Type-Options": "nosniff",
+        "X-View-Kind": v.kind,
+        "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      },
+    });
+  }
   await audit(user, "attachment.downloaded", { orgId: a.orgId, entityType: a.kind, entityId: a.entityId, detail: a.filename });
   return new NextResponse(new Uint8Array(data), {
     headers: {
       "Content-Type": "application/octet-stream",
-      "Content-Disposition": `attachment; filename="${a.filename.replace(/[^\x20-\x7e]|"/g, "_")}"; filename*=UTF-8''${encodeURIComponent(a.filename)}`,
+      "Content-Disposition": `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(a.filename)}`,
       "Content-Length": String(data.length),
       "X-Content-Type-Options": "nosniff",
     },
