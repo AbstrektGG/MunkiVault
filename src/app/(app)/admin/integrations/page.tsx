@@ -70,7 +70,7 @@ export default async function IntegrationsPage() {
       <section className="card card-body" id="imports">
         <h2>Import</h2>
         <p className="muted" style={{ margin: "4px 0 10px" }}>Bring entries in from Keeper (JSON or CSV export), keeping folders. Anyone who can edit a vault can import into it, including their own.</p>
-        <Link href="/import" className="btn">Import from Keeper</Link>
+        <Link href="/admin/import" className="btn">Import from Keeper</Link>
       </section>
     </div>
   );

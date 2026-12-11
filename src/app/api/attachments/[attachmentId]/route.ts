@@ -65,3 +65,27 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ a
   await audit(user, "attachment.deleted", { orgId: a.orgId, entityType: a.kind, entityId: a.entityId, detail: a.filename });
   return NextResponse.json({ ok: true });
 }
+
+// Mark a file as containing secrets, or clear the mark. Needs "Create and edit". Clearing it also
+// needs "Use secrets", since it opens the file to everyone who can view the entry.
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ attachmentId: string }> }) {
+  if (!sameOrigin(req)) return NextResponse.json({ error: "Cross-site request refused." }, { status: 403 });
+  const a = await load((await params).attachmentId);
+  if (!a) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const body = (await req.json().catch(() => null)) as { sensitive?: unknown } | null;
+  if (typeof body?.sensitive !== "boolean") return NextResponse.json({ error: "Bad request." }, { status: 400 });
+  const sensitive = body.sensitive;
+  let user;
+  try {
+    ({ user } = await requireOrg(a.orgId, "edit"));
+    if (!sensitive) await requireOrg(a.orgId, "reveal");
+  } catch (err) {
+    const msg = err instanceof Error && !("digest" in err) && err.message ? err.message : "You do not have permission to change this file.";
+    return NextResponse.json({ error: msg }, { status: 403 });
+  }
+  if (a.sensitive !== sensitive) {
+    await db.update(attachments).set({ sensitive }).where(eq(attachments.id, a.id));
+    await audit(user, "attachment.sensitivity_changed", { orgId: a.orgId, entityType: a.kind, entityId: a.entityId, detail: `${a.filename}: ${sensitive ? "marked as containing secrets" : "no longer marked as containing secrets"}` });
+  }
+  return NextResponse.json({ ok: true, sensitive });
+}
