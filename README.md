@@ -146,6 +146,35 @@ npm run dev
 
 Open http://localhost:3000. The first visit asks you to create the administrator account.
 
+## Installing on a Linux server with Docker
+
+For a server that already has Docker Engine and the Compose plugin. Either unpack the release
+(`munkivault-<version>.tar.gz`, from Downloads) and run the installer in it, or copy just
+`install.sh` to the server and run that: on its own it downloads the latest release from the Munki
+download server and checks it against its published SHA-256 first.
+
+```bash
+sudo ./install.sh
+```
+
+It asks for the install folder (default `/opt/munkivault`), the port (default 3000), whether other
+computers may reach it, and the address people will open it at; then copies MunkiVault there, writes
+`.env` with a new encryption key, and builds and starts it with its own PostgreSQL. It refuses a
+folder that already has an install, and a port that is already in use. Open the address straight
+away to create the administrator, and keep a copy of `MUNKIVAULT_MASTER_KEY` from `.env` away from
+the server.
+
+Without questions, for scripts:
+
+```bash
+sudo ./install.sh --dir /opt/munkivault --port 3000 --bind 0.0.0.0 \
+  --url https://vault.example.com --licence-key YOUR-KEY --yes
+```
+
+`--file munkivault-<version>.tar.gz` installs from a release you downloaded yourself, for a server
+that cannot reach the download server. `./install.sh --help` lists every option. Afterwards it is a
+normal Docker install: update with `./scripts/update.sh` in its folder (below).
+
 ## Running with Docker (recommended)
 
 Requires Docker: on Windows, Docker Desktop with WSL integration turned on for your distro
