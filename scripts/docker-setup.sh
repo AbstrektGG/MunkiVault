@@ -33,10 +33,13 @@ else
     echo "# without MUNKIVAULT_MASTER_KEY the stored passwords cannot be decrypted."
     echo "MUNKIVAULT_MASTER_KEY=$key"
     echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
-    echo "APP_URL=http://localhost:3000"
+    # install.sh passes its answers in the environment; otherwise these are the defaults.
+    echo "APP_URL=${APP_URL:-http://localhost:${MUNKIVAULT_PORT:-3000}}"
     echo "SESSION_HOURS=12"
-    echo "# MUNKIVAULT_PORT=3000"
-    echo "# MUNKIVAULT_BIND=127.0.0.1"
+    if [ -n "${MUNKIVAULT_PORT:-}" ]; then echo "MUNKIVAULT_PORT=$MUNKIVAULT_PORT"; else echo "# MUNKIVAULT_PORT=3000"; fi
+    if [ -n "${MUNKIVAULT_BIND:-}" ]; then echo "MUNKIVAULT_BIND=$MUNKIVAULT_BIND"; else echo "# MUNKIVAULT_BIND=127.0.0.1"; fi
+    [ -n "${MUNKIVAULT_LICENSE_KEY:-}" ] && echo "MUNKIVAULT_LICENSE_KEY=$MUNKIVAULT_LICENSE_KEY"
+    [ -n "${MUNKIVAULT_DOWNLOADS_URL:-}" ] && echo "MUNKIVAULT_DOWNLOADS_URL=$MUNKIVAULT_DOWNLOADS_URL"
     for v in OIDC_ISSUER OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_NAME OIDC_ALLOWED_DOMAINS OIDC_AUTO_PROVISION; do
       val=$(local_value "$v"); [ -n "$val" ] && echo "$v=$val"
     done
