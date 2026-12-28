@@ -127,7 +127,11 @@ fi
 
 port=${port:-$(ask "Port on this server" 3000)}
 [[ "$port" =~ ^[0-9]+$ ]] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || die "Not a port number: $port"
-if command -v ss >/dev/null && ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$port\$"; then
+port_taken() {
+  if command -v ss >/dev/null; then ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE "[:.]$1\$"; return; fi
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+if port_taken "$port"; then
   die "Something on this server already listens on port $port. Choose another with --port."
 fi
 if [ -z "$bind" ]; then
