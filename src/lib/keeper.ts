@@ -1,15 +1,8 @@
 // Reads a Keeper vault export (JSON from Keeper Commander or the web vault, or Keeper's CSV) and turns each
 // record into a MunkiVault entry. Pure functions: nothing here touches the database.
 
-export type ImportEntry = {
-  path: string[]; // folder names from the top of the vault
-  kind: "credentials" | "items";
-  type?: string; // item type when kind is "items"
-  values: Record<string, string>;
-  extraSecrets: [string, string][]; // fields with no home in the target type that look sensitive
-  source: string; // Keeper record type, for the summary
-};
-export type ParsedImport = { entries: ImportEntry[]; multiFolder: number; warnings: string[] };
+import { cardExpiry as expiryOf, parseCsv, type ImportEntry, type ParsedImport } from "./import-format";
+export { parseCsv, type ImportEntry, type ParsedImport };
 
 type Json = Record<string, unknown>;
 const str = (v: unknown): string => (v === null || v === undefined ? "" : typeof v === "object" ? "" : String(v)).trim();
@@ -42,10 +35,7 @@ function flatten(type: string, v: unknown): string {
 // Keeper card expiry "MM/YYYY" becomes the last day of that month.
 function cardExpiry(v: string): string {
   const m = v.match(/^(\d{1,2})\s*\/\s*(\d{2,4})$/);
-  if (!m) return "";
-  const year = Number(m[2].length === 2 ? `20${m[2]}` : m[2]), month = Number(m[1]);
-  if (month < 1 || month > 12) return "";
-  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return m ? expiryOf(m[1], m[2]) : "";
 }
 const isoDate = (v: unknown): string => {
   if (typeof v === "number") return new Date(v).toISOString().slice(0, 10);
@@ -175,24 +165,6 @@ export function parseKeeperJson(text: string): ParsedImport {
     out.entries.push(recordToEntry(r, path));
   }
   return out;
-}
-
-// CSV with quoted fields, as Keeper writes it.
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [], cell = "", quoted = false;
-  const s = text.replace(/^﻿/, "");
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (quoted) {
-      if (ch === '"' && s[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') quoted = false; else cell += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ",") { row.push(cell); cell = ""; }
-    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && s[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
-    else cell += ch;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((c) => c.trim()));
 }
 
 // Keeper CSV: Folder, Title, Login, Password, Website Address, Notes, Shared Folder, then custom field name/value pairs.

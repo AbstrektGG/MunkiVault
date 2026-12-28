@@ -218,3 +218,100 @@ test("script file names: safe title plus the language's extension", async () => 
   assert.equal(languageLabel("cmd"), "Batch / CMD");
   assert.equal(languageLabel(undefined), "Other");
 });
+
+// ---------- Bitwarden / Vaultwarden import ----------
+import { createCipheriv, createHmac, randomBytes } from "node:crypto";
+import { bitwardenKdf, parseBitwarden } from "../src/lib/bitwarden";
+
+test("Bitwarden key derivation matches the Bitwarden SDK's own test values", async () => {
+  // bitwarden/sdk-internal: crates/bitwarden-crypto/src/keys/kdf.rs, test_master_key_derive_*.
+  const pbkdf2 = await bitwardenKdf("67t9b5g67$%Dh89n", "test_key", { type: 0, iterations: 10000 });
+  assert.deepEqual([...pbkdf2], [31, 79, 104, 226, 150, 71, 177, 90, 194, 80, 172, 209, 17, 129, 132, 81, 138, 167, 69, 167, 254, 149, 2, 27, 39, 197, 64, 42, 22, 195, 86, 75]);
+  const argon = await bitwardenKdf("67t9b5g67$%Dh89n", "test_key", { type: 1, iterations: 4, memory: 32, parallelism: 2 });
+  assert.deepEqual([...argon], [207, 240, 225, 177, 162, 19, 163, 76, 98, 106, 179, 175, 224, 9, 17, 240, 20, 147, 237, 47, 246, 150, 141, 184, 62, 225, 131, 242, 51, 53, 225, 242]);
+});
+
+const bwExport = {
+  encrypted: false,
+  folders: [{ id: "f1", name: "Clients/Acme" }],
+  items: [
+    { type: 1, name: "Acme firewall", folderId: "f1", notes: "Rack 2", login: { username: "admin", password: "pw1", totp: "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP",
+      uris: [{ uri: "https://fw.acme.test" }, { uri: "https://fw2.acme.test" }] },
+      fields: [{ name: "API token", value: "tok", type: 1 }, { name: "Site", value: "Sydney", type: 0 }, { name: "Managed", value: "true", type: 2 }, { name: "x", value: null, type: 3 }] },
+    { type: 2, name: "Alarm codes", notes: "1234" },
+    { type: 3, name: "Company Visa", card: { cardholderName: "Acme Pty", brand: "Visa", number: "4111111111111111", expMonth: "2", expYear: "2028", code: "123" } },
+    { type: 4, name: "Director", identity: { firstName: "Sam", lastName: "Lee", email: "sam@acme.test", phone: "0400", city: "Sydney", passportNumber: "PA123" } },
+    { type: 5, name: "Deploy key", sshKey: { privateKey: "-----BEGIN-----", publicKey: "ssh-ed25519 AAA", keyFingerprint: "SHA256:x" } },
+    { type: 1, name: "Old", deletedDate: "2026-01-01", login: {} },
+  ],
+};
+
+test("Bitwarden JSON: every item type, nested folders, extra fields, trash left out", async () => {
+  const out = await parseBitwarden("bw.json", JSON.stringify(bwExport));
+  assert.equal(out.entries.length, 5);
+  const [login, note, card, identity, ssh] = out.entries;
+  assert.equal(login.kind, "credentials");
+  assert.deepEqual(login.path, ["Clients", "Acme"]);
+  assert.equal(login.values.url, "https://fw.acme.test");
+  assert.match(login.values.totp, /^otpauth:/);
+  assert.match(login.values.notes, /Rack 2[\s\S]*Website 2:\*\* https:\/\/fw2\.acme\.test[\s\S]*Site:\*\* Sydney[\s\S]*Managed:\*\* Yes/);
+  assert.deepEqual(login.extraSecrets, [["API token", "tok"]]);
+  assert.equal(note.type, "secret"); assert.equal(note.values.secret, "1234"); assert.equal(note.values.notes, undefined);
+  assert.equal(card.type, "credit_card"); assert.equal(card.values.expiresAt, "2028-02-29"); assert.equal(card.values.issuer, "Visa");
+  assert.equal(identity.type, "contact"); assert.equal(identity.values.name, "Sam Lee"); assert.deepEqual(identity.extraSecrets, [["Passport number", "PA123"]]);
+  assert.equal(ssh.type, "ssh_key"); assert.equal(ssh.values.fingerprint, "SHA256:x");
+  assert.match(out.warnings[0], /1 item\(s\) in Bitwarden's trash/);
+});
+
+test("Bitwarden organization JSON: collections become folders", async () => {
+  const out = await parseBitwarden("org.json", JSON.stringify({ encrypted: false, collections: [{ id: "c1", name: "IT/Network" }, { id: "c2", name: "Other" }],
+    items: [{ type: 1, name: "Switch", collectionIds: ["c1", "c2"], login: { username: "a" } }] }));
+  assert.deepEqual(out.entries[0].path, ["IT", "Network"]);
+  assert.equal(out.multiFolder, 1);
+});
+
+// Encrypts an export the way Bitwarden does, to check the importer reads it.
+async function protect(plain: object, password: string, kdf: { kdfType: number; kdfIterations: number; kdfMemory?: number; kdfParallelism?: number }) {
+  const salt = randomBytes(16).toString("base64");
+  const key = await bitwardenKdf(password, salt, { type: kdf.kdfType, iterations: kdf.kdfIterations, memory: kdf.kdfMemory, parallelism: kdf.kdfParallelism });
+  const expand = (info: string) => createHmac("sha256", key).update(Buffer.concat([Buffer.from(info), Buffer.from([1])])).digest();
+  const enc = expand("enc"), mac = expand("mac");
+  const seal = (text: string) => {
+    const iv = randomBytes(16), c = createCipheriv("aes-256-cbc", enc, iv);
+    const data = Buffer.concat([c.update(text, "utf8"), c.final()]);
+    return `2.${iv.toString("base64")}|${data.toString("base64")}|${createHmac("sha256", mac).update(Buffer.concat([iv, data])).digest("base64")}`;
+  };
+  return JSON.stringify({ encrypted: true, passwordProtected: true, salt, ...kdf, encKeyValidation_DO_NOT_EDIT: seal("check"), data: seal(JSON.stringify(plain)) });
+}
+
+test("Bitwarden password-protected JSON: PBKDF2 and Argon2id, right and wrong password", async () => {
+  const pbkdf2 = await protect(bwExport, "file pass", { kdfType: 0, kdfIterations: 5000 });
+  assert.equal((await parseBitwarden("e.json", pbkdf2, "file pass")).entries.length, 5);
+  await assert.rejects(parseBitwarden("e.json", pbkdf2, "wrong"), /not the file password/);
+  await assert.rejects(parseBitwarden("e.json", pbkdf2, ""), /protected with a file password/);
+  const argon = await protect(bwExport, "file pass", { kdfType: 1, kdfIterations: 3, kdfMemory: 16, kdfParallelism: 1 });
+  assert.equal((await parseBitwarden("e.json", argon, "file pass")).entries[0].values.password, "pw1");
+});
+
+test("Bitwarden refuses account-restricted exports and unsafe KDF settings", async () => {
+  await assert.rejects(parseBitwarden("e.json", JSON.stringify({ encrypted: true, encKeyValidation_DO_NOT_EDIT: "2.a|b|c", items: [] })), /Account restricted/);
+  const weak = JSON.stringify({ encrypted: true, passwordProtected: true, salt: "s", kdfType: 0, kdfIterations: 10, encKeyValidation_DO_NOT_EDIT: "2.a|b|c", data: "2.a|b|c" });
+  await assert.rejects(parseBitwarden("e.json", weak, "x"), /PBKDF2 settings/);
+});
+
+test("Bitwarden CSV: personal and organization exports", async () => {
+  const personal = await parseBitwarden("bw.csv",
+    'folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n' +
+    'Network/Core,,login,Core switch,"Line 1\nLine 2","VLAN: 10\nEnable password: s3cret",0,"https://sw.test,https://sw2.test",admin,pw,\n' +
+    ',,note,Wi-Fi guest,guestpass,,0,,,,\n');
+  assert.equal(personal.entries.length, 2);
+  assert.deepEqual(personal.entries[0].path, ["Network", "Core"]);
+  assert.equal(personal.entries[0].values.url, "https://sw.test");
+  assert.deepEqual(personal.entries[0].extraSecrets, [["Enable password", "s3cret"]]);
+  assert.match(personal.entries[0].values.notes, /VLAN:\*\* 10/);
+  assert.equal(personal.entries[1].type, "secret");
+  const org = await parseBitwarden("org.csv", 'collections,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n"IT,Ops",login,Router,,,0,,root,pw,\n');
+  assert.deepEqual(org.entries[0].path, ["IT"]);
+  assert.equal(org.multiFolder, 1);
+  await assert.rejects(parseBitwarden("x.csv", "a,b\n1,2\n"), /does not look like a Bitwarden CSV/);
+});

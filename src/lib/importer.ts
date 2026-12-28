@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { credentials, folders, items } from "@/db/schema";
 import { defFor, ITEM_TYPES } from "./entities";
 import { createEntry, parseForm } from "./store";
-import type { ImportEntry, ParsedImport } from "./keeper";
+import type { ImportEntry, ParsedImport } from "./import-format";
 
 export type ImportSummary = {
   total: number; imported: number; skipped: number; failed: { name: string; reason: string }[];
@@ -39,7 +39,7 @@ function formFor(kind: "credentials" | "items", type: string | undefined, values
   return fd;
 }
 
-export async function importEntries(orgId: string, parsed: ParsedImport, opts: { root: string; skipDuplicates: boolean }, userId: string): Promise<ImportSummary> {
+export async function importEntries(orgId: string, parsed: ParsedImport, opts: { root: string; skipDuplicates: boolean; app: string }, userId: string): Promise<ImportSummary> {
   const summary = summarise(parsed, opts.root);
   const folderIds = new Map<string, string | null>([["", null]]);
   async function folderFor(path: string[]): Promise<string | null> {
@@ -64,7 +64,7 @@ export async function importEntries(orgId: string, parsed: ParsedImport, opts: {
       return await createEntry(kind, orgId, await parseForm(kind, orgId, formFor(kind, type, values), null, type), userId, folderId, type);
     } catch (err) {
       // An unreadable one-time code should not lose the whole record.
-      if (values.totp) return create(kind, type, { ...values, totp: "", notes: [values.notes, "_The one-time code from Keeper could not be read and was left out._"].filter(Boolean).join("\n\n") }, folderId);
+      if (values.totp) return create(kind, type, { ...values, totp: "", notes: [values.notes, `_The one-time code from ${opts.app} could not be read and was left out._`].filter(Boolean).join("\n\n") }, folderId);
       throw err;
     }
   }
@@ -77,7 +77,7 @@ export async function importEntries(orgId: string, parsed: ParsedImport, opts: {
       await create(e.kind, e.type, e.values, folderId);
       if (e.extraSecrets.length) {
         await create("items", "secret", { name: `${name} (other fields)`.slice(0, 500), secret: e.extraSecrets.map(([k, v]) => `${k}: ${v}`).join("\n"),
-          notes: `Fields from the Keeper record "${name}" that have no place in its MunkiVault entry type.` }, folderId);
+          notes: `Fields from the ${opts.app} record "${name}" that have no place in its MunkiVault entry type.` }, folderId);
       }
       summary.imported++;
     } catch (err) {

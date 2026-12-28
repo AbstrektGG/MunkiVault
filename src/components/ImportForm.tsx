@@ -11,7 +11,8 @@ type Summary = {
   byType: Record<string, number>; folders: string[]; extraSecrets: number; multiFolder: number; warnings: string[];
 };
 
-export function KeeperImport({ vaults, initialOrg }: { vaults: { id: string; name: string }[]; initialOrg: string }) {
+// The import form for one app: Keeper, or Bitwarden (and Vaultwarden, which writes the same exports).
+export function ImportForm({ source, app, vaults, initialOrg }: { source: "keeper" | "bitwarden"; app: string; vaults: { id: string; name: string }[]; initialOrg: string }) {
   const form = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<Summary | null>(null);
   const [done, setDone] = useState<Summary | null>(null);
@@ -22,11 +23,11 @@ export function KeeperImport({ vaults, initialOrg }: { vaults: { id: string; nam
   async function send(mode: "preview" | "import") {
     if (!form.current) return;
     const data = new FormData(form.current);
-    if (!(data.get("file") instanceof File) || !(data.get("file") as File).size) { setError("Choose the Keeper export file."); return; }
+    if (!(data.get("file") instanceof File) || !(data.get("file") as File).size) { setError(`Choose the ${app} export file.`); return; }
     data.set("mode", mode);
     setBusy(true); setError("");
     try {
-      const res = await fetch(withBase("/api/import/keeper"), { method: "POST", body: data });
+      const res = await fetch(withBase(`/api/import/${source}`), { method: "POST", body: data });
       const json = (await res.json().catch(() => ({}))) as { summary?: Summary; error?: string };
       if (!res.ok || !json.summary) { setError(json.error ?? "The import failed."); return; }
       if (mode === "preview") { setPreview(json.summary); setDone(null); } else { setDone(json.summary); setPreview(null); }
@@ -45,8 +46,12 @@ export function KeeperImport({ vaults, initialOrg }: { vaults: { id: string; nam
             <select id="orgId" name="orgId" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
               {vaults.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </select></div>
-          <div><label htmlFor="file">Keeper export (.json or .csv)</label><FilePicker id="file" name="file" accept=".json,.csv,application/json,text/csv" hint="or drop the .json or .csv export here" /></div>
-          <div><label htmlFor="root">Put everything in a folder named</label><input id="root" name="root" type="text" maxLength={100} defaultValue="Keeper import" /><div className="help">Keeper&apos;s folders go inside it. Leave empty to import at the top level.</div></div>
+          <div><label htmlFor="file">{app} export (.json or .csv)</label><FilePicker id="file" name="file" accept=".json,.csv,application/json,text/csv" hint="or drop the .json or .csv export here" /></div>
+          <div><label htmlFor="root">Put everything in a folder named</label><input id="root" name="root" type="text" maxLength={100} defaultValue={`${app} import`} /><div className="help">{source === "bitwarden" ? "Folders and collections go inside it." : "Keeper's folders go inside it."} Leave empty to import at the top level.</div></div>
+          {source === "bitwarden" ? (
+            <div><label htmlFor="filePassword">File password</label><input id="filePassword" name="filePassword" type="password" autoComplete="off" />
+              <div className="help">Only for a .json (Encrypted) export made with &quot;Password protected&quot;. Leave empty otherwise.</div></div>
+          ) : null}
           <div style={{ alignSelf: "center" }}><label className="check"><input id="skipDuplicates" type="checkbox" name="skipDuplicates" defaultChecked />Skip records already here (same name in the same folder)</label></div>
         </div>
         {error ? <div className="alert alert-error" role="alert">{error}</div> : null}
@@ -58,7 +63,7 @@ export function KeeperImport({ vaults, initialOrg }: { vaults: { id: string; nam
               <dt>Folders</dt><dd>{preview.folders.length ? `${preview.folders.length}: ${preview.folders.slice(0, 8).join(", ")}${preview.folders.length > 8 ? ", ..." : ""}` : "None"}</dd>
             </dl>
             {preview.extraSecrets ? <p className="muted small" style={{ marginTop: 8 }}>{preview.extraSecrets} record(s) have sensitive fields with no matching field here; each gets an extra encrypted Secret entry next to it.</p> : null}
-            {preview.multiFolder ? <p className="muted small">{preview.multiFolder} record(s) are in more than one Keeper folder; each is imported once, into its first folder.</p> : null}
+            {preview.multiFolder ? <p className="muted small">{preview.multiFolder} record(s) are in more than one {source === "bitwarden" ? "collection" : "folder"} in {app}; each is imported once, into the first.</p> : null}
             {preview.warnings.map((w, i) => <p key={i} className="muted small">{w}</p>)}
           </div>
         ) : null}

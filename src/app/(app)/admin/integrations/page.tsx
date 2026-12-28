@@ -69,8 +69,11 @@ export default async function IntegrationsPage() {
       {/* ---------- Imports ---------- */}
       <section className="card card-body" id="imports">
         <h2>Import</h2>
-        <p className="muted" style={{ margin: "4px 0 10px" }}>Bring entries in from Keeper (JSON or CSV export), keeping folders. Anyone who can edit a vault can import into it, including their own.</p>
-        <Link href="/import" className="btn">Import from Keeper</Link>
+        <p className="muted" style={{ margin: "4px 0 10px" }}>Bring entries in from Keeper or Bitwarden (and Vaultwarden), from their JSON or CSV exports, keeping folders. Anyone who can edit a vault can import into it, including their own.</p>
+        <div className="row">
+          <Link href="/import?from=keeper" className="btn">Import from Keeper</Link>
+          <Link href="/import?from=bitwarden" className="btn">Import from Bitwarden</Link>
+        </div>
       </section>
     </div>
   );
